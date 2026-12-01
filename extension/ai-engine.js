@@ -1,6 +1,6 @@
 // ai-engine.js - Autonomous Agentic Workflow Assistant & Native Tool Calling Engine
 (() => {
-  const DEFAULT_CF_WORKER = "https://pesat-ai-chrome-agent.senna-947.workers.dev";
+  const DEFAULT_CF_WORKER = "https://pesat-ai.pages.dev";
   const DEFAULT_PESATROUTER = "https://api.pesatrouter.com/v1";
 
   function resolveEndpoint(value, path) {

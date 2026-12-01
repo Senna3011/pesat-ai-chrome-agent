@@ -26,6 +26,7 @@
   },
   "homepage": "https://github.com/Senna3011/pesat-ai-chrome-agent#readme",
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.63.0",
+    "sharp": "^0.35.6"
   }
 }

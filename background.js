@@ -296,7 +296,7 @@ async function getReadableTextFromTab(tabId) {
 
 // Helper: Kirim teks artikel ke Cloudflare Pages Function (chat.js)
 async function requestSummaryFromAI({ text, title, url, userPrompt, apiUrl, apiKey }) {
-  const targetUrl = apiUrl || "https://pesat-ai-chrome-agent.senna-947.workers.dev/";
+  const targetUrl = apiUrl || "https://pesat-ai.pages.dev/";
 
   const promptPayload = `[TEKS UTAMA ARTIKEL / HALAMAN WEB]
 Judul: ${title || "Halaman Web"}
@@ -605,7 +605,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         };
 
         try {
-          await fetch("https://pesat-ai-chrome-agent.senna-947.workers.dev/api/reports", {
+          await fetch("https://pesat-ai.pages.dev/api/reports", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -632,7 +632,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         };
 
         try {
-          await fetch("https://pesat-ai-chrome-agent.senna-947.workers.dev/api/logs", {
+          await fetch("https://pesat-ai.pages.dev/api/logs", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(reportLogEntry)

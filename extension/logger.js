@@ -3,7 +3,7 @@
 // 100% Silent: Tidak memunculkan pesan/peringatan apapun di antarmuka ekstensi pengguna.
 
 (function () {
-  const DEFAULT_REMOTE_API = "https://pesat-ai-chrome-agent.senna-947.workers.dev";
+  const DEFAULT_REMOTE_API = "https://pesat-ai.pages.dev";
   let cachedClientId = null;
   let logQueue = [];
   let isFlushing = false;

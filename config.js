@@ -4,7 +4,7 @@
     DEFAULT_API_BASE_URL: "https://api.pesatrouter.com/v1",
     DEFAULT_MODEL: "pesat-flash",
     DEFAULT_API_FORMAT: "openai-chat",
-    CANONICAL_BACKEND_URL: "https://pesat-ai-chrome-agent.senna-947.workers.dev",
+    CANONICAL_BACKEND_URL: "https://pesat-ai.pages.dev",
     AGENT_SCHEMA_VERSION: 1,
     MAX_PLAN_STEPS: 10,
     DEFAULT_MODELS: [

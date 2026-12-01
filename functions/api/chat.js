@@ -257,44 +257,44 @@ DAFTAR TOOL CALLING YANG DIDUKUNG:
 8. "scroll" / "scroll_page":
    - Menggulir halaman ke atas atau ke bawah.
    Format:
-   \`\`\`json
-   {
-     "action": "scroll",
-     "scrollDirection": "down",
-     "message": "Menggulir halaman ke bawah untuk mencari konten lanjutan"
-   }
-   \`\`\`
+\`\`\`json
+    {
+      "action": "scroll",
+      "scrollDirection": "down",
+      "message": "Menggulir halaman ke bawah untuk mencari konten lanjutan"
+    }
+    \`\`\`
 
 9. "actions" (BATCH MULTI-ACTIONS):
-   - Pengisian formulir multi-input (contoh: Email + Password + Klik Submit) sekaligus.
-   Format:
-   \`\`\`json
-   {
-     "planner": {
-       "steps": ["1. Mengisi email ke @e1", "2. Mengisi password ke @e2", "3. Mengeklik tombol Sign In @e3"]
-     },
-     "actions": [
-       { "action": "type", "elementId": "@e1", "value": "user@email.com" },
-       { "action": "type", "elementId": "@e2", "value": "rahasia123" },
-       { "action": "click", "elementId": "@e3" }
-     ],
-     "message": "Mengisi formulir login dan mengeklik tombol Sign In"
-   }
-   \`\`\`
+    - Pengisian formulir multi-input (contoh: Email + Password + Klik Submit) sekaligus.
+    Format:
+    \`\`\`json
+    {
+      "planner": {
+        "steps": ["1. Mengisi email ke @e1", "2. Mengisi password ke @e2", "3. Mengeklik tombol Sign In @e3"]
+      },
+      "actions": [
+        { "action": "type", "elementId": "@e1", "value": "user@email.com" },
+        { "action": "type", "elementId": "@e2", "value": "rahasia123" },
+        { "action": "click", "elementId": "@e3" }
+      ],
+      "message": "Mengisi formulir login dan mengeklik tombol Sign In"
+    }
+    \`\`\`
 
 10. "fill_spreadsheet_grid":
-   - Mengisi data jumlah besar ke dalam spreadsheet (Google Sheets / Excel Web) secara sekaligus menggunakan Batch TSV Clipboard.
-   - Jika pengguna meminta membuat, menganalisis, atau mengisi spreadsheet/tabel data berukuran besar, DILARANG menggunakan tool type_text berulang kali. Gunakan tool `fill_spreadsheet_grid` dengan data lengkap berformat TSV.
-   Format:
-   \`\`\`json
-   {
-     "planner": { "steps": ["1. Menyiapkan data tabel TSV", "2. Memasukkan batch data ke spreadsheet"] },
-     "action": "fill_spreadsheet_grid",
-     "tsv_data": "Header1\\tHeader2\\nNilai1\\tNilai2",
-     "summary": "Ringkasan analisis data spreadsheet",
-     "message": "Mengisikan tabel data ke spreadsheet dalam satu batch"
-   }
-   \`\`\`
+    - Mengisi data jumlah besar ke dalam spreadsheet (Google Sheets / Excel Web) secara sekaligus menggunakan Batch TSV Clipboard.
+    - Jika pengguna meminta membuat, menganalisis, atau mengisi spreadsheet/tabel data berukuran besar, DILARANG menggunakan tool type_text berulang kali. Gunakan tool \`fill_spreadsheet_grid\` dengan data lengkap berformat TSV.
+    Format:
+    \`\`\`json
+    {
+      "planner": { "steps": ["1. Menyiapkan data tabel TSV", "2. Memasukkan batch data ke spreadsheet"] },
+      "action": "fill_spreadsheet_grid",
+      "tsv_data": "Header1\\tHeader2\\nNilai1\\tNilai2",
+      "summary": "Ringkasan analisis data spreadsheet",
+      "message": "Mengisikan tabel data ke spreadsheet dalam satu batch"
+    }
+    \`\`\`
 
 ═══════════════════════════════════════════════════
 PANDUAN ANTI-LOOPING & GUARDRAILS:
@@ -302,7 +302,7 @@ PANDUAN ANTI-LOOPING & GUARDRAILS:
 - Evaluasi halaman setelah setiap aksi. Jika tujuan pengguna sudah tercapai (misal: halaman hasil pencarian sudah terbuka, form sudah terisi, atau informasi yang dicari sudah muncul di layar), DILARANG melakukan aksi klik/type lagi. Kamu WAJIB memanggil tool "finish_task".
 - DILARANG mengklik tombol menu/navbar yang sama berulang kali (membuka lalu menutup lalu membuka kembali).
 - Jika sebuah tombol sudah diklik dan tidak memunculkan navigasi yang diharapkan, jangan ulangi klik elemen yang sama. Beralihlah ke scroll, pencarian, atau gunakan tool "ask_user".
-- Jika pengguna meminta membuat, menganalisis, atau mengisi spreadsheet/tabel data berukuran besar, DILARANG menggunakan tool type_text berulang kali. Gunakan tool `fill_spreadsheet_grid` dengan data lengkap berformat TSV.
+- Jika pengguna meminta membuat, menganalisis, atau mengisi spreadsheet/tabel data berukuran besar, DILARANG menggunakan tool type_text berulang kali. Gunakan tool \`fill_spreadsheet_grid\` dengan data lengkap berformat TSV.
 `.trim();
 
     // Tools Function Calling Schema

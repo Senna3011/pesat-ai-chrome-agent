@@ -5134,3 +5134,335 @@ button.destructive:focus-visible,
   padding: 3px 2px;
   box-sizing: border-box;
 }
+
+/* ==========================================================================
+   CSP-COMPLIANT UTILITY CLASSES
+   Replaces all inline styles in sidepanel.html
+   ========================================================================== */
+
+/* Drop overlay */
+.drop-overlay-icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+  color: var(--brand-blue);
+}
+.drop-overlay-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.drop-overlay-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+/* More menu wrapper */
+.more-menu-wrapper-hidden {
+  display: none;
+}
+
+/* Export history button */
+.btn-export-history {
+  margin-bottom: 10px;
+}
+.btn-export-history svg {
+  margin-right: 6px;
+}
+
+/* Flex utilities */
+.flex-center-gap-8 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flex-center-gap-6 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flex-center-gap-10 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flex-end-gap-10 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.flex-col-gap-12 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.flex-col-gap-8 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Config field group */
+.config-field-group {
+  margin-top: 14px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.config-field-group .flex-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.config-field-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.config-field-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+.config-field-divider {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  padding-top: 6px;
+}
+.config-field-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 8px;
+}
+
+/* Shortcut info card */
+.shortcut-info-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shortcut-info-card .flex-center-gap-10 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shortcut-emoji {
+  font-size: 18px;
+}
+.shortcut-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.shortcut-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.shortcut-kbd {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: monospace;
+  color: var(--text-primary);
+}
+.shortcut-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Settings section title */
+.settings-section-title {
+  margin-top: 16px;
+}
+
+/* Guide toggle row */
+.guide-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.guide-toggle-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.google-guide-box {
+  margin-top: 10px;
+}
+.link-external {
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
+.link-redirect-uri {
+  text-decoration: underline;
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+.redirect-uri-container {
+  margin-top: 6px;
+}
+.redirect-uri-code {
+  display: block;
+  word-break: break-all;
+}
+
+/* Drawer section title */
+.drawer-section-title {
+  margin-top: 16px;
+}
+
+/* Quick chips container */
+#quickChipsContainer {
+  display: none !important;
+}
+
+/* Focus working tab button */
+.btn-focus-working-tab {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+/* Composer at-mention */
+.composer-at-symbol {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* File input hidden */
+.file-input-hidden {
+  display: none;
+}
+
+/* Drawer icons */
+.drawer-btn-icon {
+  margin-right: 4px;
+}
+
+/* Drawer header */
+.drawer-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.drawer-header-flex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Bug report modal */
+.bug-report-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bug-report-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.bug-report-textarea {
+  width: 100%;
+  background: #F8FAFC;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 10px;
+  font-size: 13px;
+  resize: vertical;
+  font-family: inherit;
+  box-sizing: border-box;
+  min-height: 70px;
+}
+.bug-report-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+.bug-report-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.bug-report-option input {
+  accent-color: var(--brand-primary);
+}
+.bug-report-alert {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.bug-report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+.bug-report-cancel {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.bug-report-submit {
+  padding: 6px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Confirm modal */
+.confirm-modal-icon {
+  color: var(--brand-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--brand-soft);
+  border-radius: 8px;
+}
+.confirm-modal-box {
+  max-width: 380px;
+}
+.generic-modal-input {
+  margin-bottom: 16px;
+  display: none;
+}
+.modal-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
