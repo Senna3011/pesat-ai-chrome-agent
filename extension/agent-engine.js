@@ -24,6 +24,9 @@
       /(?:(?:ke|buka|kunjungi)\s+(?:cnn|detik|kompas|tribun|kumparan|tempo|liputan6|antara|cnbc|viva|tirto))/i.test(text) ||
       /(?:cari\s+(?:berita|informasi|artikel|data)\s+(?:tentang|mengenai)?\s+)/i.test(text);
 
+    const isSearchOnCurrentPage = /^(?:tolong\s+|mohon\s+)?(?:cari|carikan|search)\s+[^,.?]{2,}/i.test(text) &&
+      !/(?:cari\s+(?:tahu|tau|kenapa|mengapa|apa|siapa|dimana|kapan|bagaimana|detail|jelaskan|penjelasan|artinya|maksud))/i.test(text);
+
     const isContentDrafting = !isNavigationOrSearch && /(?:draft|draf|berita|artikel|konten|surat|paragraf|naskah|tweet|thread|postingan|ulasan|ringkasan|makalah|esai)/i.test(text) &&
       !/(?:posting\s+ke|post\s+ke|kirim\s+ke|upload|unggah\s+ke|buka\s+komposer|isi\s+form|autofill|isi\s+(?:di|ke)\s+(?:threads|x|twitter|linkedin|medsos)|tempel.*(?:threads|x|twitter))/i.test(text);
 
@@ -33,7 +36,7 @@
     const isMultiStep = /(?:lalu|kemudian|setelah\s+itu|\bthen\b|setelahnya|dan\s+(?:buka|paste|tempel|masukkan|kirim)|(?:buka|kunjungi).*(?:lalu|kemudian|setelah|paste|tempel))/i.test(text);
 
     const mutating = !isContentDrafting && /(?:\b(?:kirim|send|publish|post|hapus|delete|checkout|bayar|transfer|beli|submit|ubah|update|append|login)\b|\btulis\s+ke\b|\bisi\s+form\b)/i.test(text);
-    const browserAction = !isContentDrafting && (/\b(buka|open|kunjungi|akses|klik|click|ketik|isi\s+form|pilih|scroll|navigate|unduh|download)\b/i.test(text) || mutating || isSerpCheck || isMultiStep || /(?:isi\s+(?:di|ke)\s+(?:threads|x|twitter|linkedin|medsos))/i.test(text));
+    const browserAction = !isContentDrafting && (/\b(buka|open|kunjungi|akses|klik|click|ketik|isi\s+form|pilih|scroll|navigate|unduh|download)\b/i.test(text) || mutating || isSerpCheck || isMultiStep || isSearchOnCurrentPage || /(?:isi\s+(?:di|ke)\s+(?:threads|x|twitter|linkedin|medsos))/i.test(text));
     const research = /\b(riset|research|bandingkan|compare|sumber|referensi|knowledge|dokumen tersimpan|multi[- ]?site)\b/i.test(text);
     const analysis = isContentDrafting || /\b(rangkum|ringkas|analisis|audit|review|tinjau|bedah|evaluasi|periksa|cek|jelaskan|apa|mengapa|bagaimana|rekomendasi|tulis|buatkan|ganti|ubah|persingkat|susun)\b/i.test(text) || text.includes("?");
     const ambiguity = text.length < 3 || /\b(itu|ini|yang tadi)\b/i.test(text) && !contextRefs.length;

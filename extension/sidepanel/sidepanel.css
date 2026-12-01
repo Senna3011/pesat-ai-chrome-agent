@@ -471,10 +471,20 @@ html, body {
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   padding: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: block;
   box-shadow: var(--shadow-xs);
+}
+
+/* Paksa elemen inline Markdown tetap inline di dalam bubble pesan */
+.assistant-message .message-bubble.markdown-body strong,
+.assistant-message .message-bubble.markdown-body b,
+.assistant-message .message-bubble.markdown-body em,
+.assistant-message .message-bubble.markdown-body i,
+.assistant-message .message-bubble.markdown-body span,
+.assistant-message .message-bubble.markdown-body a,
+.assistant-message .message-bubble.markdown-body code:not(pre code),
+.assistant-message .message-bubble.markdown-body .chat-markdown-link {
+  display: inline !important;
 }
 
 .ai-badge-label {
@@ -523,9 +533,7 @@ html, body {
 
 /* ── Bubble Streaming (jawaban sedang ditulis) ── */
 .message-row.assistant.streaming-bubble {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
 }
 
 .message-row.assistant.streaming-bubble .message-bubble {
@@ -534,6 +542,18 @@ html, body {
   border-radius: var(--radius-md);
   padding: 15px;
   box-shadow: var(--shadow-xs);
+}
+
+/* Paksa elemen inline Markdown tetap inline di dalam streaming bubble */
+.message-row.assistant.streaming-bubble .message-bubble strong,
+.message-row.assistant.streaming-bubble .message-bubble b,
+.message-row.assistant.streaming-bubble .message-bubble em,
+.message-row.assistant.streaming-bubble .message-bubble i,
+.message-row.assistant.streaming-bubble .message-bubble span,
+.message-row.assistant.streaming-bubble .message-bubble a,
+.message-row.assistant.streaming-bubble .message-bubble code:not(pre code),
+.message-row.assistant.streaming-bubble .message-bubble .chat-markdown-link {
+  display: inline !important;
 }
 
 /* ── Progress bar kartu proses (gaya mengikuti konsep) ── */
@@ -3965,16 +3985,28 @@ textarea::placeholder {
 				  color: var(--text-primary);
 				}
 
-				.doc-card-preview-sheet {
-				  background: #FFFFFF !important;
-				  padding: 16px 18px;
-				  max-height: 360px;
-				  overflow-y: auto;
-				  font-size: 14px;
-				  line-height: 1.65;
-				  color: #0F172A !important;
-				  border-top: 1px solid var(--border-subtle);
-				}
+.doc-card-preview-sheet {
+  background: #FFFFFF !important;
+  padding: 16px 18px;
+  max-height: 360px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #0F172A !important;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Paksa elemen inline Markdown tetap inline di dalam doc card preview */
+.doc-card-preview-sheet strong,
+.doc-card-preview-sheet b,
+.doc-card-preview-sheet em,
+.doc-card-preview-sheet i,
+.doc-card-preview-sheet span,
+.doc-card-preview-sheet a,
+.doc-card-preview-sheet code:not(pre code),
+.doc-card-preview-sheet .chat-markdown-link {
+  display: inline !important;
+}
 
 				.doc-card-preview-sheet h1 {
 				  font-family: var(--font-heading);
@@ -4360,6 +4392,18 @@ html, body, .app-container {
   .doc-card-preview-sheet {
     padding: 10px 12px;
     font-size: 13px;
+  }
+
+  /* Paksa elemen inline Markdown tetap inline di dalam doc card preview (media query) */
+  .doc-card-preview-sheet strong,
+  .doc-card-preview-sheet b,
+  .doc-card-preview-sheet em,
+  .doc-card-preview-sheet i,
+  .doc-card-preview-sheet span,
+  .doc-card-preview-sheet a,
+  .doc-card-preview-sheet code:not(pre code),
+  .doc-card-preview-sheet .chat-markdown-link {
+    display: inline !important;
   }
   .agent-status-card,
   .task-card {
