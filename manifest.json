@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pesat AI Browser Agent",
   "version": "1.0.1",
-  "description": "Agen Otomasi Browser AI & Asisten Web Otomatis",
+  "description": "Automate web tasks with AI: search pages, click, type, extract data, and fill forms across tabs. Bring your own AI key (OpenAI, Gemini, Claude, or DeepSeek).",
   "permissions": [
     "sidePanel",
     "activeTab",
@@ -47,8 +47,9 @@
     }
   },
   "action": {
-    "default_title": "Buka Pesat AI Agent"
+    "default_title": "Open Pesat AI Agent"
   },
+  "homepage_url": "https://github.com/Senna3011/pesat-ai-chrome-agent",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

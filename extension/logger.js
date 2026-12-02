@@ -7,6 +7,23 @@
   let cachedClientId = null;
   let logQueue = [];
   let isFlushing = false;
+  let cachedTelemetryConsent = null;
+
+  // 0. Cek apakah user sudah opt-in untuk telemetry (default: OFF)
+  async function isTelemetryEnabled() {
+    if (cachedTelemetryConsent !== null) return cachedTelemetryConsent;
+    try {
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+        const res = await chrome.storage.local.get(["enableTelemetry"]);
+        cachedTelemetryConsent = res.enableTelemetry === true;
+        return cachedTelemetryConsent;
+      }
+    } catch (e) {
+      // Akses storage gagal → default OFF (tidak kirim data)
+    }
+    cachedTelemetryConsent = false;
+    return cachedTelemetryConsent;
+  }
 
   // 1. Dapatkan atau buat Anonymous Client ID persisten per pengguna
   async function getClientId() {
@@ -126,6 +143,10 @@
     url = null
   }) {
     try {
+      // Hormati pilihan privasi user: jika telemetry OFF, jangan kirim apapun
+      const telemetryOn = await isTelemetryEnabled();
+      if (!telemetryOn) return;
+
       const clientId = await getClientId();
       const entry = {
         id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
@@ -155,6 +176,8 @@
   const PesatLogger = {
     sendRemoteLog,
     getClientId,
+    isTelemetryEnabled,
+    refreshConsent: () => { cachedTelemetryConsent = null; },
     info: (msg, details) => sendRemoteLog({ level: "INFO", message: msg, details }),
     action: (msg, details) => sendRemoteLog({ level: "ACTION", message: msg, details }),
     ai: (msg, details) => sendRemoteLog({ level: "AI", message: msg, details }),

@@ -69,6 +69,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const settingsEnableInPageToolbar = document.getElementById("settingsEnableInPageToolbar");
   const settingsAutoSwitchModel = document.getElementById("settingsAutoSwitchModel");
   const settingsEnableWebSearch = document.getElementById("settingsEnableWebSearch");
+  const settingsEnableTelemetry = document.getElementById("settingsEnableTelemetry");
   const btnSettingsTest = document.getElementById("btnSettingsTest");
   const settingsTestResult = document.getElementById("settingsTestResult");
   const btnToggleSettingsKey = document.getElementById("btnToggleSettingsKey");
@@ -167,9 +168,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   let googleConnected = false;
   let isActiveTabContextEnabled = true;
   try {
-    const savedToggle = localStorage.getItem("pesat_active_tab_context");
-    if (savedToggle !== null) {
-      isActiveTabContextEnabled = savedToggle === "true";
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get(["pesat_active_tab_context"]).then((res) => {
+        if (res && res.pesat_active_tab_context !== undefined) {
+          isActiveTabContextEnabled = res.pesat_active_tab_context === true;
+          if (typeof updateActiveTabContextUI === "function") {
+            try { updateActiveTabContextUI(); } catch (_) {}
+          }
+        }
+      }).catch(() => {});
     }
   } catch (_) {}
   let storedSettings = {
@@ -181,7 +188,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     googleClientId: "",
     autoPasteDocs: false,
     autoSwitchModel: false,
-    enableWebSearch: true
+    enableWebSearch: true,
+    enableTelemetry: false
   };
 
   // Context & File Ingestion State (§ 6, 10, 11 PRD)
@@ -2210,7 +2218,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       "sessionOnly",
       "googleClientId",
       "pesat_models",
-      "enableWebSearch"
+      "enableWebSearch",
+      "enableTelemetry"
     ]);
 
     if (Array.isArray(local.pesat_models) && local.pesat_models.length > 0) {
@@ -2249,9 +2258,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       autoSwitchModel: !!local.autoSwitchModel,
       enableInPageToolbar: local.enableInPageToolbar !== false,
       enableWebSearch: local.enableWebSearch !== false,
+      enableTelemetry: local.enableTelemetry === true,
       maxTokens: local.maxTokens || undefined
     };
     globalThis.__PESAT_ENABLE_WEB_SEARCH__ = storedSettings.enableWebSearch !== false;
+    globalThis.__PESAT_ENABLE_TELEMETRY__ = storedSettings.enableTelemetry === true;
 
     // Sinkronisasi ke form Settings
     if (apiUrlInput) apiUrlInput.value = storedSettings.apiBaseUrl;
@@ -2262,6 +2273,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (settingsEnableInPageToolbar) settingsEnableInPageToolbar.checked = storedSettings.enableInPageToolbar;
     if (settingsAutoSwitchModel) settingsAutoSwitchModel.checked = storedSettings.autoSwitchModel;
     if (settingsEnableWebSearch) settingsEnableWebSearch.checked = storedSettings.enableWebSearch !== false;
+    if (settingsEnableTelemetry) settingsEnableTelemetry.checked = storedSettings.enableTelemetry === true;
     if (googleClientIdInput) googleClientIdInput.value = storedSettings.googleClientId;
 
     // Sinkronisasi ke form Wizard
@@ -2644,6 +2656,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enableInPageToolbar = settingsEnableInPageToolbar ? !!settingsEnableInPageToolbar.checked : true;
     const autoSwitchModel = settingsAutoSwitchModel ? !!settingsAutoSwitchModel.checked : false;
     const enableWebSearch = settingsEnableWebSearch ? !!settingsEnableWebSearch.checked : (storedSettings.enableWebSearch !== false);
+    const enableTelemetry = settingsEnableTelemetry ? !!settingsEnableTelemetry.checked : (storedSettings.enableTelemetry === true);
     const base = (apiUrlInput?.value || "").trim() || CFG.DEFAULT_API_BASE_URL;
     const fmt = apiFormatSelect?.value || CFG.DEFAULT_API_FORMAT;
     const googleId = (googleClientIdInput?.value || "").trim();
@@ -2658,9 +2671,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       autoPasteDocs,
       enableInPageToolbar,
       autoSwitchModel,
-      enableWebSearch
+      enableWebSearch,
+      enableTelemetry
     };
     globalThis.__PESAT_ENABLE_WEB_SEARCH__ = enableWebSearch !== false;
+    globalThis.__PESAT_ENABLE_TELEMETRY__ = enableTelemetry === true;
 
     if (sessionOnly) {
       try { await chrome.storage.session.set({ apiKey: rawKey }); } catch (e) {}
@@ -2674,7 +2689,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         autoPasteDocs,
         enableInPageToolbar,
         autoSwitchModel,
-        enableWebSearch
+        enableWebSearch,
+        enableTelemetry
       });
       await chrome.storage.local.remove(["apiKey"]);
     } else {
@@ -2689,9 +2705,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         autoPasteDocs,
         enableInPageToolbar,
         autoSwitchModel,
-        enableWebSearch
+        enableWebSearch,
+        enableTelemetry
       });
       try { await chrome.storage.session.remove(["apiKey"]); } catch (e) {}
+    }
+
+    if (typeof globalThis !== "undefined" && globalThis.PesatLogger && typeof globalThis.PesatLogger.refreshConsent === "function") {
+      globalThis.PesatLogger.refreshConsent();
     }
 
     if (log) appendLog("✅ PesatRouter API settings saved.");
@@ -2735,6 +2756,30 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       appendLog(val ? "🌐 Live Web Search enabled." : "🌐 Live Web Search disabled.");
+    });
+  }
+
+  // Telemetry opt-in toggle: simpan seketika, hormati privasi user (default OFF).
+  if (settingsEnableTelemetry) {
+    settingsEnableTelemetry.addEventListener("change", async (e) => {
+      const val = !!e.target.checked;
+      const previousValue = storedSettings.enableTelemetry === true;
+      storedSettings.enableTelemetry = val;
+      globalThis.__PESAT_ENABLE_TELEMETRY__ = val;
+      try {
+        await chrome.storage.local.set({ enableTelemetry: val });
+        if (typeof globalThis !== "undefined" && globalThis.PesatLogger && typeof globalThis.PesatLogger.refreshConsent === "function") {
+          globalThis.PesatLogger.refreshConsent();
+        }
+      } catch (error) {
+        storedSettings.enableTelemetry = previousValue;
+        globalThis.__PESAT_ENABLE_TELEMETRY__ = previousValue;
+        settingsEnableTelemetry.checked = previousValue;
+        appendLog(`Failed to save Telemetry setting: ${error.message}`, "ERROR");
+        if (typeof showToast === "function") showToast("Gagal menyimpan pengaturan Telemetry.", "error", 3000);
+        return;
+      }
+      appendLog(val ? "🔒 Anonymous telemetry enabled." : "🔒 Anonymous telemetry disabled.");
     });
   }
 
@@ -7765,7 +7810,9 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
     btnToggleActiveTabContext.addEventListener("click", () => {
       isActiveTabContextEnabled = !isActiveTabContextEnabled;
       try {
-        localStorage.setItem("pesat_active_tab_context", String(isActiveTabContextEnabled));
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set({ pesat_active_tab_context: isActiveTabContextEnabled }).catch(() => {});
+        }
       } catch (_) {}
       if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.query) {
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

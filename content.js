@@ -5228,9 +5228,15 @@ ${tabText}`;
   }
 
   let lastCopilotQuery = "";
-  function checkSearchEngineCopilot() {
+  async function checkSearchEngineCopilot() {
     try {
-      if (sessionStorage.getItem("pesat_search_copilot_dismissed") === "true") return;
+      // Cek status dismiss via chrome.storage.session (bukan sessionStorage halaman)
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.session) {
+        try {
+          const sres = await chrome.storage.session.get(["pesat_search_copilot_dismissed"]);
+          if (sres && sres.pesat_search_copilot_dismissed === true) return;
+        } catch (_) {}
+      }
       const host = window.location.hostname;
       const isSearchEngine = host.includes("google.") || host.includes("bing.com") || host.includes("duckduckgo.com");
       if (!isSearchEngine) return;
@@ -5298,17 +5304,22 @@ ${tabText}`;
 
     // Pulihkan posisi tersimpan jika pernah digeser oleh pengguna
     try {
-      const savedPos = localStorage.getItem("pesat_copilot_pos");
-      if (savedPos) {
-        const { x, y } = JSON.parse(savedPos);
-        if (typeof x === "number" && typeof y === "number") {
-          const safeX = Math.min(window.innerWidth - 80, Math.max(8, x));
-          const safeY = Math.min(window.innerHeight - 60, Math.max(8, y));
-          card.style.setProperty("left", `${safeX}px`, "important");
-          card.style.setProperty("top", `${safeY}px`, "important");
-          card.style.setProperty("right", "auto", "important");
-          card.style.setProperty("bottom", "auto", "important");
-        }
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.get(["pesat_copilot_pos"]).then((res) => {
+          const savedPos = res && res.pesat_copilot_pos;
+          if (!savedPos) return;
+          try {
+            const { x, y } = JSON.parse(savedPos);
+            if (typeof x === "number" && typeof y === "number") {
+              const safeX = Math.min(window.innerWidth - 80, Math.max(8, x));
+              const safeY = Math.min(window.innerHeight - 60, Math.max(8, y));
+              card.style.setProperty("left", `${safeX}px`, "important");
+              card.style.setProperty("top", `${safeY}px`, "important");
+              card.style.setProperty("right", "auto", "important");
+              card.style.setProperty("bottom", "auto", "important");
+            }
+          } catch (_) {}
+        }).catch(() => {});
       }
     } catch (_) {}
 
@@ -5348,7 +5359,9 @@ ${tabText}`;
       if (headerEl) headerEl.style.cursor = "grab";
       const rect = card.getBoundingClientRect();
       try {
-        localStorage.setItem("pesat_copilot_pos", JSON.stringify({ x: rect.left, y: rect.top }));
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set({ pesat_copilot_pos: JSON.stringify({ x: rect.left, y: rect.top }) }).catch(() => {});
+        }
       } catch (_) {}
     };
 
@@ -5404,7 +5417,9 @@ ${tabText}`;
         e.stopPropagation();
       }
       try {
-        sessionStorage.setItem("pesat_search_copilot_dismissed", "true");
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.session) {
+          chrome.storage.session.set({ pesat_search_copilot_dismissed: true }).catch(() => {});
+        }
       } catch (_) {}
       card.style.setProperty("display", "none", "important");
       try { card.remove(); } catch (_) {}

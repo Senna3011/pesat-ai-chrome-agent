@@ -54,6 +54,7 @@ extension/
 ROADMAP_AITOPIA_BENCHMARK.md
 To-do-list.md
 coldstart.md
+CHROME_WEB_STORE_TASKS.md
 docs/
 *.tmp
 *.log
