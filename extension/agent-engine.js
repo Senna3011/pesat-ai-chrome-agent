@@ -287,6 +287,76 @@
     return { status: passed ? "passed" : "failed", passed, conclusive: true, checks, errorType: passed ? null : "VERIFICATION_FAILED" };
   }
 
+  // Fast lookup intent: "cek apakah ada <channel/akun> bernama X di <platform>".
+  // Returns { platform, query, searchUrl } so the sidepanel can answer with a
+  // single navigate + scan + chat call instead of the slow planner/loop/validator.
+  function parseLookupIntent(goal = "") {
+    const text = String(goal).trim();
+    const hasCheckVerb = /(?:cek|check|pastikan|memastikan|verify|lihat|periksa)/i.test(text);
+    const hasExistence = /(?:apakah|whether)\s+(?:ada|terdapat|exists|available)/i.test(text) ||
+      /(?:ada|terdapat|exists|there\s+(?:is|are))\s+/i.test(text);
+    if (!hasCheckVerb || !hasExistence) return null;
+
+    const platforms = [
+      { key: "youtube", re: /youtube|\byt\b/i, build: (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+      { key: "twitter", re: /twitter|x\.com/i, build: (q) => `https://twitter.com/search?q=${encodeURIComponent(q)}&f=user` },
+      { key: "instagram", re: /instagram|\big\b/i, build: (q) => `https://www.instagram.com/web/search/topsearch/?query=${encodeURIComponent(q)}` },
+      { key: "tiktok", re: /tiktok/i, build: (q) => `https://www.tiktok.com/search?q=${encodeURIComponent(q)}` },
+      { key: "facebook", re: /facebook|\bfb\b/i, build: (q) => `https://www.facebook.com/search/top?q=${encodeURIComponent(q)}` },
+      { key: "linkedin", re: /linkedin/i, build: (q) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}` },
+      { key: "github", re: /github/i, build: (q) => `https://github.com/search?q=${encodeURIComponent(q)}&type=users` },
+      { key: "reddit", re: /reddit/i, build: (q) => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}` }
+    ];
+    const platform = platforms.find((p) => p.re.test(text) && p.re.test(text));
+    if (!platform) return null;
+
+    const platformWords = "youtube|yt|twitter|x\\.com|instagram|ig|tiktok|facebook|fb|linkedin|github|reddit";
+    const trailingPlatformRe = new RegExp(`\\s*(?:di|on|in|pada|dlm)?\\s*(?:${platformWords})\\s*$`, "i");
+
+    let name = "";
+    const namedM = text.match(/(?:bernama|namanya|called|named|with\s+the\s+name)\s+["'“]?(.+)$/i);
+    const adaM = text.match(/(?:ada|terdapat|exists|there\s+(?:is|are))\s+["'“]?(.+)$/i);
+    const raw = namedM ? namedM[1] : (adaM ? adaM[1] : "");
+    if (raw) {
+      name = raw
+        .replace(new RegExp(`\\s+(?:di|on|in|pada|dlm)\\s+(?:${platformWords})\\b.*$`, "i"), "")
+        .replace(trailingPlatformRe, "")
+        .replace(/["'”]+$/g, "")
+        .replace(/^(?:channel|akun|account|user|profil|profile|kreator|creator)\s+/i, "")
+        .trim();
+    }
+    if (!name) return null;
+
+    return { platform: platform.key, query: name, searchUrl: platform.build(name) };
+  }
+
+  // Pure routing resolver yang mencerminkan urutan prioritas startTask (tanpa DOM):
+  // lookup (fast path) > analysis/summary gate > agent loop. Dipakai untuk test integrasi
+  // agar frasa lookup tidak lagi ter-shadow oleh gate analisis.
+  function resolveStartTaskRoute(goal = "") {
+    const text = String(goal);
+    if (parseLookupIntent(text)) return "lookup";
+
+    const isBrowseAndSearchGoal = /(?:buka|kunjungi|open|go\s*to|akses|ke)\s+.+\s+(?:dan|lalu|kemudian|setelah\s+itu)\s+(?:cari|search|temukan|carikan|riset)/i.test(text) ||
+      /(?:cari|search|temukan|carikan|riset)\s+.+\s+(?:di|pada|ke)\s+[a-zA-Z0-9.-]+/i.test(text) ||
+      /(?:cari|search|temukan|carikan|riset)\s+(?:berita|info|informasi|artikel|tentang)\s+.+/i.test(text);
+    const isSocialActionInGoal = /(?:posting|post|tweet|unggah|publikasikan|komposer|tempelkan.*(?:twitter|x|threads|medsos)|buka\s+komposer|isi\s+(?:di|ke)\s+(?:threads|x|twitter|linkedin|medsos))/i.test(text);
+    const isFormFillingActionInGoal = /(?:isi\s+(?:seluruh\s+|semua\s+)?(?:form|formulir|field|kolom|data)|autofill)/i.test(text);
+    const isDraftingOrRewritingGoal = /(?:draft|draf|berita|artikel|konten|surat|paragraf|naskah|tweet|thread|postingan)\b/i.test(text) &&
+      !/(?:posting\s+ke|post\s+ke|kirim\s+ke|upload|unggah\s+ke|buka\s+komposer|isi\s+form|autofill|isi\s+(?:di|ke)\s+(?:threads|x|twitter|linkedin|medsos))/i.test(text) &&
+      !((/(?:cari|search|riset)/i.test(text)) && /[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(text)) &&
+      !isBrowseAndSearchGoal;
+    const isAnalysisOrSummaryGoal = (isDraftingOrRewritingGoal && !isBrowseAndSearchGoal) || (!isSocialActionInGoal && !isFormFillingActionInGoal && !isBrowseAndSearchGoal && (
+      /(?:rangkum|ringkas|summarize|ringkasan|rangkuman|intisari|poin\s+penting)\b/i.test(text) ||
+      /(?:^|\b)(?:analisa|analisis|analyze|analysis|audit|review|tinjau|bedah|evaluasi|periksa|cek|riset)\b/i.test(text) ||
+      /(?:^|\b)(?:gimana|gmn|bagaimana|bgm|apa|apakah|kenapa|mengapa|siapa|dimana|kapan|berapa|how|what|why|where|when|which|fix|cara|solusi|perbaiki|remediasi|mengatasi|jelaskan|terangkan|bahas|ulas|kode|contoh|panduan|langkah|rekomendasi)\b/i.test(text) ||
+      /\?/.test(text)
+    ) && !/(?:klik|click|isi\s+form|login|register|checkout|pesan|scroll|ketik\s+di|input\s+ke|centang|select|tekan)/i.test(text));
+
+    if (isAnalysisOrSummaryGoal) return "analysis";
+    return "agent";
+  }
+
   const AgentEngine = {
     SCHEMA_VERSION,
     ERROR_TYPES: [...ERROR_TYPES],
@@ -301,7 +371,9 @@
     validateToolArguments,
     redact,
     createActionReceipt,
-    verifyDeterministically
+    verifyDeterministically,
+    parseLookupIntent,
+    resolveStartTaskRoute
   };
 
   if (typeof globalThis !== "undefined") globalThis.PesatAgentEngine = AgentEngine;

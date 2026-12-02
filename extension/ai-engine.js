@@ -353,6 +353,9 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
       }
 
       const maxTokens = Number(config.maxTokens || config.max_tokens) || 4096;
+      // Fase ringan (chat/lookup/ringkasan) pakai timeout lebih pendek agar gagal-cepat;
+      // fase agentik (act/plan/validate) tetap 35s.
+      const phaseTimeout = (phase === "chat" || phase === "lookup" || isSummarize) ? 20000 : 35000;
       const combinedTools = getAgenticTools();
 
       if (apiKey) {
@@ -413,7 +416,8 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
             "Authorization": `Bearer ${apiKey}`
           },
           body: JSON.stringify(requestBody),
-          signal: signal
+          signal: signal,
+          timeout: phaseTimeout
         });
 
         if (res && typeof res.ok === "boolean" && !res.ok) {
@@ -467,7 +471,8 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
             isSummarize: isSummarize,
             ...(useTools && isAgenticAct ? { tools: combinedTools } : {})
           }),
-          signal: signal
+          signal: signal,
+          timeout: phaseTimeout
         });
 
         if (res && typeof res.ok === "boolean" && !res.ok) {

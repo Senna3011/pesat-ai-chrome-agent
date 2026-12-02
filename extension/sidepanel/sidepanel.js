@@ -3013,6 +3013,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Navigasi URL tab browser secara andal (langsung via chrome.tabs API atau background)
+  // Menunggu tab selesai memuat (status "complete") via chrome.tabs.onUpdated,
+  // menggantikan delay tetap yang tidak andal pada halaman SPA/lambat.
+  function waitForTabComplete(tabId, timeoutMs = 6000) {
+    return new Promise((resolve) => {
+      if (typeof chrome === "undefined" || !chrome.tabs?.onUpdated) {
+        resolve({ complete: true, skipped: true });
+        return;
+      }
+      let done = false;
+      const finish = (complete) => {
+        if (done) return;
+        done = true;
+        try { chrome.tabs.onUpdated.removeListener(listener); } catch (_) {}
+        resolve({ complete });
+      };
+      const listener = (tid, changeInfo) => {
+        if (tid === tabId && changeInfo && changeInfo.status === "complete") finish(true);
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+      setTimeout(() => finish(false), timeoutMs);
+    });
+  }
+
   async function navigateToUrl(destUrl) {
     if (!destUrl) return { success: false, error: "Invalid URL" };
     let dest = String(destUrl).trim();
@@ -3029,8 +3052,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (tabs && tabs.length > 0 && tabs[0].id) {
           const tabId = tabs[0].id;
           await chrome.tabs.update(tabId, { url: dest });
-          appendLog(`🌐 chrome.tabs.update successfully opened tab ${tabId}: ${dest}`);
-          return { success: true, url: dest, message: `Membuka URL: ${dest}` };
+          const nav = await waitForTabComplete(tabId, 6000);
+          appendLog(`🌐 chrome.tabs.update successfully opened tab ${tabId}: ${dest} (complete=${nav.complete})`);
+          return { success: true, url: dest, complete: nav.complete, message: `Membuka URL: ${dest}` };
         }
       }
     } catch (tabErr) {
@@ -3710,8 +3734,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ═══════════════════════════════════════════════════
   // PAGE CONTEXT BUILDER
   // ═══════════════════════════════════════════════════
-  async function scanPage(full = true) {
-    const scanRes = await sendToContentScript({ type: "SCAN_DOM", showOverlay: Boolean(markersVisible) });
+  async function scanPage(full = true, mode = "") {
+    const scanRes = await sendToContentScript({ type: "SCAN_DOM", showOverlay: Boolean(markersVisible), mode });
     if (!scanRes || !scanRes.success || !scanRes.data) {
       return {
         title: "?",
@@ -4194,25 +4218,26 @@ ${d.reducedDOM || "(Tidak ada elemen interaktif)"}
 [AKSI TERAKHIR]
 Subtask aktif: #${sub ? sub.id : 1} — ${sub ? sub.description : activeTask?.goal || ""}
 Aksi yang dijalankan: ${safeActionType}
-Hasil eksekusi: BERHASIL (${lastAction?.message || "Sukses"})
+Hasil eksekusi aksi: ${lastAction?.message || "Sukses"} (ini hanya status teknis aksi, BUKAN bukti subtask selesai)
 
 [KONDISI HALAMAN SAAT INI]
 Judul: ${pageAfter?.title || ""}
 URL: ${pageAfter?.url || ""}
 Elemen terdeteksi: ${pageAfter?.elementsCount || 0}
-Struktur elemen terkini (8 baris pertama):
-${(pageAfter?.reducedDOM || "").split("\n").slice(0, 8).join("\n")}
+Struktur elemen terkini (baris pertama):
+${(pageAfter?.reducedDOM || "").split("\n").slice(0, 20).join("\n")}
 
-[INSTRUKSI VALIDATOR]
-Tentukan apakah subtask di atas telah berhasil diselesaikan berdasarkan hasil aksi tersebut.
-Jika aksi adalah membuka menu/link/navigasi atau mengisi form yang berhasil:
-Tetapkan "verdict": "DONE" dan "subtaskComplete": true.
+[INSTRUKSI VALIDATOR — NETRAL & BERBASIS BUKTI]
+Nilai secara objektif apakah subtask benar-benar tercapai berdasarkan bukti halaman di atas.
+- Tetapkan "DONE" HANYA jika ada bukti jelas pada kondisi halaman bahwa subtask tercapai.
+- Jika bukti tidak cukup, tidak relevan, atau halaman belum menampilkan hasil yang diminta, tetapkan "CONTINUE" atau "RETRY" (jangan DONE).
+- Jangan menganggap aksi "berhasil" secara teknis sebagai bukti subtask selesai.
 
 Respon HANYA dalam format JSON valid:
 {
   "verdict": "DONE" | "CONTINUE" | "RETRY",
   "subtaskComplete": true | false,
-  "reason": "Penjelasan singkat hasil evaluasi"
+  "reason": "Penjelasan singkat berbasis bukti"
 }
 `.trim();
 
@@ -6087,6 +6112,39 @@ ${emailParams.subject && emailParams.subject !== "Pesan Baru" ? `[SUBJEK]\n${ema
 	        return;
 	      }
 
+	      // 1.4.1. FAST LOOKUP PATH: "cek apakah ada X di [platform]" ══
+	      // Diprioritaskan SEBELUM gate analisis agar frasa "cek ... apakah ..." tidak
+	      // ter-shadow oleh runAnalysisFlow (yang hanya membaca tab aktif, bukan membuka
+	      // platform). Buka hasil pencarian → tunggu DOM stabil → jawab 1x chat berbasis bukti.
+	      const lookupIntent = globalThis.PesatAgentEngine?.parseLookupIntent?.(goal);
+	      if (lookupIntent && !shouldStopAgent) {
+	        showStatusIndicator(`Checking ${lookupIntent.platform} for "${lookupIntent.query}"...`);
+	        appendLog(`⚡ Fast lookup: searching ${lookupIntent.platform} for "${lookupIntent.query}".`);
+	        await navigateToUrl(lookupIntent.searchUrl);
+	        try {
+	          await sendToContentScript({ type: "WAIT_FOR_DOM_STABLE", maxWaitMs: 6000, stableWindowMs: 600 });
+	        } catch (_) {
+	          await new Promise(r => setTimeout(r, 1500));
+	        }
+	        const lookupScan = await scanPage(false, "lookup");
+	        const subjectLabel = lookupIntent.platform === "youtube" ? "channel" : "akun/profil";
+	        const evidence = [
+	          (lookupScan.reducedDOM || "").split("\n").slice(0, 80).join("\n"),
+	          (lookupScan.pageContent || "").slice(0, 4000)
+	        ].filter(Boolean).join("\n");
+	        const lookupPrompt = `Anda adalah asisten yang memeriksa hasil pencarian. Tentukan apakah ADA ${subjectLabel} bernama "${lookupIntent.query}" di ${lookupIntent.platform} berdasarkan BUKTI di bawah.\n\n[HALAMAN]\nJudul: ${lookupScan.title || ""}\nURL: ${lookupScan.url || ""}\n\n[BUKTI HASIL PENCARIAN]\n${evidence || "(tidak ada bukti yang terbaca)"}\n\nAturan jawaban (Bahasa Indonesia, singkat):\n- Jika bukti memuat nama ${subjectLabel} yang cocok: jawab "ADA" dan sebutkan nama/link.\n- Jika bukti jelas tidak memuatnya: jawab "TIDAK ADA".\n- Jika bukti tidak cukup/kosong: jawab "Tidak dapat memastikan" dan jelaskan singkat. DILARANG mengarang.`;
+	        let lookupAnswer = "";
+	        try {
+	          lookupAnswer = await callLLM("chat", lookupPrompt);
+	        } catch (err) {
+	          appendLog(`Fast lookup answer error: ${err.message}`, "WARN");
+	          lookupAnswer = `Saya sudah membuka hasil pencarian ${lookupIntent.platform} untuk "${lookupIntent.query}", tetapi gagal menganalisis halaman: ${err.message}`;
+	        }
+	        addMessageToCurrentSession("assistant", String(lookupAnswer || "").trim() || `Tidak dapat memastikan keberadaan "${lookupIntent.query}" di ${lookupIntent.platform}.`);
+	        await finalizeTask("done", `Pencarian "${lookupIntent.query}" di ${lookupIntent.platform} selesai.`);
+	        return;
+	      }
+
 	      // 1.5. Cek apakah ini instruksi analisis, penjelasan, pembuatan draf, atau perangkuman (tanpa aksi manipulasi fisik)
       const isBrowseAndSearchGoal = /(?:buka|kunjungi|open|go\s*to|akses|ke)\s+.+\s+(?:dan|lalu|kemudian|setelah\s+itu)\s+(?:cari|search|temukan|carikan|riset)/i.test(goal) ||
         /(?:cari|search|temukan|carikan|riset)\s+.+\s+(?:di|pada|ke)\s+[a-zA-Z0-9.-]+/i.test(goal) ||
@@ -6541,14 +6599,25 @@ ATURAN KETAT:
       if (usePlanner) {
         showStatusIndicator("Analyzing...");
         const availableTools = getAvailableAgentTools();
-        const plannerReply = await callLLM("plan", `Susun rencana eksekusi tervalidasi untuk tujuan berikut:\n${goal}\n\nTool tersedia: ${availableTools.map(t => t.function?.name).filter(Boolean).join(", ")}`);
-        const plannerData = globalThis.PesatAgentEngine.parseStrictJSON(String(plannerReply), "rencana");
-        const validated = globalThis.PesatAgentEngine.validatePlan(plannerData, {
-          availableTools,
-          maxSteps: CFG.MAX_PLAN_STEPS || 10,
-          taskRisk: activeTask.risk || "high"
-        });
-        if (!validated.valid) throw Object.assign(new Error(`Rencana ditolak: ${validated.errors.join("; ")}`), { code: "INVALID_INPUT" });
+        const toolsLine = availableTools.map(t => t.function?.name).filter(Boolean).join(", ");
+        let validated = null;
+        let lastErrors = "";
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const plannerPrompt = attempt === 1
+            ? `Susun rencana eksekusi tervalidasi untuk tujuan berikut:\n${goal}\n\nTool tersedia: ${toolsLine}`
+            : `Rencana sebelumnya ditolak karena: ${lastErrors}\nPerbaiki dan susun ulang rencana eksekusi tervalidasi untuk tujuan berikut:\n${goal}\n\nTool tersedia: ${toolsLine}`;
+          const plannerReply = await callLLM("plan", plannerPrompt);
+          const plannerData = globalThis.PesatAgentEngine.parseStrictJSON(String(plannerReply), "rencana");
+          validated = globalThis.PesatAgentEngine.validatePlan(plannerData, {
+            availableTools,
+            maxSteps: CFG.MAX_PLAN_STEPS || 10,
+            taskRisk: activeTask.risk || "high"
+          });
+          if (validated.valid) break;
+          lastErrors = (validated.errors || []).join("; ");
+          appendLog(`⚠️ Plan attempt ${attempt} rejected: ${lastErrors}`, "WARN");
+        }
+        if (!validated || !validated.valid) throw Object.assign(new Error(`Rencana ditolak: ${lastErrors}`), { code: "INVALID_INPUT" });
         activeTask.plan = validated.plan;
         if (currentAgentMode === "planning") {
           const approval = await requestAskUser("Rencana tindakan siap dijalankan. Lanjutkan?", ["Lanjutkan", "Batalkan"]);

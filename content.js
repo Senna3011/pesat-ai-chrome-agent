@@ -36,7 +36,7 @@
   // ─────────────────────────────────────────────────────
   // VISIBILITY & OCCLUSION HELPERS
   // ─────────────────────────────────────────────────────
-  function isElementVisible(el) {
+  function isElementVisible(el, relaxed = false) {
     if (!el || !(el instanceof HTMLElement)) return false;
     const style = window.getComputedStyle(el);
     if (
@@ -48,6 +48,10 @@
     }
     const rect = el.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return false;
+
+    // Mode lookup: jangan buang elemen di bawah/atas fold (hasil pencarian sering
+    // berada di luar viewport saat scan dilakukan).
+    if (relaxed) return true;
 
     const vh = window.innerHeight || document.documentElement.clientHeight;
     const vw = window.innerWidth || document.documentElement.clientWidth;
@@ -1009,7 +1013,7 @@
   // ─────────────────────────────────────────────────────
   // SEMANTIC AXTREE SNAPSHOT
   // ─────────────────────────────────────────────────────
-  function scanInteractiveDOM(showOverlay = true) {
+  function scanInteractiveDOM(showOverlay = true, mode = "") {
     clearVisualMarkers();
 
     const currentUrl = window.location.href || "";
@@ -1093,7 +1097,8 @@
       candidateElements = [...dialogEls, ...outsideEls];
     }
 
-    const visibleElements = candidateElements.filter(isElementVisible);
+    const relaxed = mode === "lookup";
+    const visibleElements = candidateElements.filter((el) => isElementVisible(el, relaxed));
 
     // Dynamic viewport prioritization: elemen yang saat ini tampak di viewport diproses terlebih dahulu
     visibleElements.sort((a, b) => {
@@ -1124,9 +1129,10 @@
 
     const elementsList = [];
     let idCounter = 1;
+    const maxElements = relaxed ? 300 : 120;
 
     for (const el of visibleElements) {
-      if (idCounter > 120) break; // Batas seimbang token & coverage komprehensif
+      if (idCounter > maxElements) break; // Batas seimbang token & coverage komprehensif
 
       const elementId = idCounter++;
       el.setAttribute("data-pesat-id", elementId);
@@ -4814,7 +4820,7 @@ ${tabText}`;
     }
 
     if (request.type === "SCAN_DOM") {
-      const data = scanInteractiveDOM(request.showOverlay !== false);
+      const data = scanInteractiveDOM(request.showOverlay !== false, request.mode || "");
       sendResponse({ success: true, data });
       return true;
     }
