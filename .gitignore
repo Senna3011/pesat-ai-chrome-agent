@@ -48,7 +48,6 @@ dist/
 build/
 .cache/
 .zcode/
-extension/
 
 # Internal Roadmaps, Docs & Notes
 ROADMAP_AITOPIA_BENCHMARK.md

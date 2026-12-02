@@ -3150,6 +3150,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (s) s.status = status;
   }
 
+  // Multi-task guard: returns subtasks that are still pending after `subId`.
+  // Used to prevent premature task completion when a plan has 2+ subtasks
+  // (fixes "only one task gets done" bug caused by false-positive DONE).
+  function pendingSubtasksAfter(subId) {
+    if (!activeTask) return [];
+    return (activeTask.plan || []).filter(
+      s => s.id !== subId && s.status !== "done" && s.status !== "skipped"
+    );
+  }
+
+  // A pending subtask is "trivial" when it only waits/verifies/confirms.
+  function isTrivialSubtask(s) {
+    return /tunggu|verifikasi|konfirmasi|selesai|cek|wait|verify|confirm|check/i.test(s?.description || "");
+  }
+
   function refreshTaskCard() {
     if (!activeTask || taskCardMsgIndex < 0) return;
     updateMessageInSession(taskCardMsgIndex, {
@@ -6950,6 +6965,17 @@ ${sub.description}
             }
           }
 
+          // Multi-task guard: only finalize when no non-trivial subtask remains.
+          // Otherwise mark this step done and continue so later task(s) still run.
+          const pendingSubs = pendingSubtasksAfter(sub.id);
+          if (pendingSubs.some(s => !isTrivialSubtask(s))) {
+            appendLog(`⚠️ Content produced but ${pendingSubs.length} subtask(s) still pending. Continuing instead of finishing.`, "WARN");
+            markSubtask(sub.id, "done");
+            refreshTaskCard();
+            await persistTask();
+            continue;
+          }
+
           // Tandai seluruh plan sebagai done dan akhiri task — JANGAN continue (mencegah loop)
           (activeTask.plan || []).forEach(s => { s.status = "done"; });
           refreshTaskCard();
@@ -6962,6 +6988,15 @@ ${sub.description}
         // Jika Navigator menghasilkan respon penjelasan/panduan/jawaban tekstual tanpa aksi DOM,
         // tampilkan langsung ke obrolan pengguna dan selesaikan tugas tanpa membungkam teks tersebut.
         addMessageToCurrentSession("assistant", reply);
+        // Multi-task guard: keep going if other non-trivial subtasks are pending.
+        const pendingSubs = pendingSubtasksAfter(sub.id);
+        if (pendingSubs.some(s => !isTrivialSubtask(s))) {
+          appendLog(`⚠️ Text answer produced but ${pendingSubs.length} subtask(s) still pending. Continuing instead of finishing.`, "WARN");
+          markSubtask(sub.id, "done");
+          refreshTaskCard();
+          await persistTask();
+          continue;
+        }
         (activeTask.plan || []).forEach(s => { s.status = "done"; });
         refreshTaskCard();
         await persistTask();
@@ -7200,6 +7235,26 @@ ${sub.description}
       }
 
       if (verdict.verdict === "DONE" && exec.success) {
+        // Multi-task guard: a DONE verdict only ends the whole task when no
+        // non-trivial subtask is still pending. Otherwise mark this step done
+        // and continue so the remaining task(s) still run (fixes the
+        // "2+ tasks but only one completes" bug / false-positive DONE).
+        const pendingSubs = pendingSubtasksAfter(sub.id);
+        const hasRealPending = pendingSubs.some(s => !isTrivialSubtask(s));
+        if (hasRealPending) {
+          appendLog(`⚠️ Validator returned DONE but ${pendingSubs.length} subtask(s) are still pending. Rejecting premature completion and continuing.`, "WARN");
+          activeTask.scratchpad.push({
+            step: stepNum,
+            subtask: sub.id,
+            observation: `Premature DONE rejected: ${pendingSubs.length} subtask(s) still pending.`,
+            action: "reject_premature_done",
+            result: "failed"
+          });
+          markSubtask(sub.id, "done");
+          refreshTaskCard();
+          await persistTask();
+          continue;
+        }
         const finalDoneMsg = (exec.message && exec.message !== "Aksi sukses dijalankan.")
           ? exec.message
           : (verdict.reason ? `✅ ${verdict.reason}` : "✅ Validator menilai seluruh tujuan pengguna telah tercapai.");
