@@ -414,6 +414,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     inlineCodes.forEach((c, idx) => { s = s.replace(`__INLINE_CODE_${idx}__`, c); });
     codeBlocks.forEach((c, idx) => { s = s.replace(`__CODE_BLOCK_${idx}__`, c); });
 
+    // 8.5 Convert <code>https://...</code> (inline code containing a URL) into clickable links
+    s = s.replace(/<code>(https?:\/\/[^\s<>`]+)<\/code>/g, (_, url) => {
+      const displayUrl = url.length > 45 ? url.substring(0, 42) + "..." : url;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="chat-markdown-link">${escapeHtml(displayUrl)}</a><button class="btn-copy-url" data-url="${escapeHtml(url)}" title="Copy URL"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="3" width="8" height="12" rx="1"/><rect x="10.5" y="6.5" width="5" height="1.2" rx="0.6"/><rect x="10.5" y="9.5" width="5" height="1.2" rx="0.6"/><rect x="10.5" y="12.5" width="3.4" height="1.2" rx="0.6"/></svg></button>`;
+    });
+
+    // 8.6 Auto-link remaining bare URLs not already inside <a> tags
+    s = s.replace(/(?<!href=")(?<!<a\s[^>]*>)(https?:\/\/[^\s<>"'`]+)/gi, (url) => {
+      const displayUrl = url.length > 45 ? url.substring(0, 42) + "..." : url;
+      const hasCopy = url.length > 40;
+      const copyBtn = hasCopy ? `<button class="btn-copy-url" data-url="${escapeHtml(url)}" title="Copy URL"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="3" width="8" height="12" rx="1"/><rect x="10.5" y="6.5" width="5" height="1.2" rx="0.6"/><rect x="10.5" y="9.5" width="5" height="1.2" rx="0.6"/><rect x="10.5" y="12.5" width="3.4" height="1.2" rx="0.6"/></svg></button>` : "";
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="chat-markdown-link">${escapeHtml(displayUrl)}</a>${copyBtn}`;
+    });
+
     // 9. Strip dangerous scripts & event attributes
     s = s.replace(/<script[\s\S]*?<\/script>/gi, "");
     s = s.replace(/<iframe[\s\S]*?<\/iframe>/gi, "");
@@ -1697,6 +1711,26 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
     }
+
+    // Event delegation untuk tombol salin URL individual (btn-copy-url)
+    msgDiv.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".btn-copy-url");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const url = btn.getAttribute("data-url");
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = "✓";
+        btn.style.background = "var(--status-green)";
+        btn.style.color = "#fff";
+        setTimeout(() => { btn.innerHTML = origHtml; btn.style.background = ""; btn.style.color = ""; }, 1800);
+      } catch (err) {
+        appendLog(`Failed to copy URL: ${err.message}`, "WARN");
+      }
+    });
 
     const btnPaste = msgDiv.querySelector(".btn-paste-response");
     if (btnPaste) {

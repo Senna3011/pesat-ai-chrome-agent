@@ -1236,17 +1236,24 @@ html, body {
   background-color: #FFFFFF;
   box-shadow: 0 1px 3px rgba(24, 24, 27, 0.05);
   -webkit-overflow-scrolling: touch;
+  position: relative;
 }
 
 .table-container::-webkit-scrollbar {
-  height: 4px;
+  height: 6px;
 }
 .table-container::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 9999px;
 }
 .table-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(100, 116, 139, 0.45);
   border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.table-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
 }
 
 .markdown-body table, table {
@@ -1259,7 +1266,10 @@ html, body {
 .markdown-body th, .markdown-body td, th, td {
   padding: 7px 10px;
   border: 1px solid var(--border-subtle);
-  white-space: nowrap !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
 }
 
 .markdown-body th, th {
@@ -1339,23 +1349,55 @@ html, body {
 
 .chat-markdown-link {
   color: var(--brand-primary) !important;
-  text-decoration: none;
+  text-decoration: underline;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
-  border-radius: 4px;
-  transition: all 0.15s ease;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  max-width: 100%;
 }
 
 .chat-markdown-link:hover {
-  background: var(--brand-blue-soft);
-  border-color: var(--brand-blue-border);
   color: var(--brand-blue) !important;
-  text-decoration: none;
+  text-decoration: underline;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.btn-copy-url {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.15s ease;
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.chat-markdown-link:hover + .btn-copy-url,
+.btn-copy-url:hover {
+  opacity: 1;
+  background: var(--brand-primary);
+  color: #fff;
+  border-color: var(--brand-primary);
+}
+
+.btn-copy-url svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
 }
 
 /* ==========================================================================
