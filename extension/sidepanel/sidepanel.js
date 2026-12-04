@@ -2333,7 +2333,182 @@ document.addEventListener("DOMContentLoaded", async () => {
   function checkOnboarding() {
     if (!isConfigured() && onboardingModal) {
       onboardingModal.classList.remove("hidden");
+      showWizardStep(1);
     }
+  }
+
+  // ── Onboarding Wizard State & Navigation ──
+  let wizardCurrentStep = 1;
+  let wizardConnectionPassed = false;
+
+  function showWizardStep(step) {
+    wizardCurrentStep = step;
+
+    // Update progress indicators
+    [1, 2, 3].forEach(n => {
+      const indicator = document.getElementById(`wizardStep${n}`);
+      const panel = document.getElementById(`wizardStep${n}Panel`);
+      const connector = document.getElementById(`wizardStep${n}`)?.nextElementSibling;
+
+      if (indicator) {
+        indicator.classList.remove("active", "completed");
+        if (n < step) indicator.classList.add("completed");
+        if (n === step) indicator.classList.add("active");
+      }
+      if (panel) {
+        panel.classList.remove("wizard-step-active", "hidden");
+        if (n === step) {
+          panel.classList.add("wizard-step-active");
+          panel.classList.remove("hidden");
+        } else {
+          panel.classList.add("hidden");
+          panel.classList.remove("wizard-step-active");
+        }
+      }
+      if (connector && connector.classList.contains("wizard-step-connector")) {
+        connector.classList.remove("completed");
+        if (n < step) connector.classList.add("completed");
+      }
+    });
+
+    // Update button states
+    const btnNext1 = document.getElementById("btnWizardNext1");
+    const btnNext2 = document.getElementById("btnWizardNext2");
+    const btnBack2 = document.getElementById("btnWizardBack2");
+    const btnFinish = document.getElementById("btnWizardFinish");
+
+    if (btnNext1) btnNext1.style.display = step === 1 ? "inline-flex" : "none";
+    if (btnNext2) {
+      btnNext2.style.display = step === 2 ? "inline-flex" : "none";
+      btnNext2.disabled = !wizardConnectionPassed;
+    }
+    if (btnBack2) btnBack2.style.display = step === 2 ? "inline-flex" : "none";
+    if (btnFinish) btnFinish.style.display = step === 3 ? "inline-flex" : "none";
+
+    // Focus first input in step
+    if (step === 1 && wizardApiKey) setTimeout(() => wizardApiKey.focus(), 50);
+    if (step === 2 && btnWizardTest) setTimeout(() => btnWizardTest.focus(), 50);
+  }
+
+  function validateWizardApiKey() {
+    const rawKey = (wizardApiKey?.value || "").trim();
+    const baseUrl = (wizardBaseUrl?.value || "").trim();
+    if (!rawKey) return false;
+    if (!baseUrl) return false;
+    try { new URL(baseUrl); } catch (_) { return false; }
+    return true;
+  }
+
+  async function runWizardTestConnection() {
+    if (!wizardTestResult || !btnWizardTest) return;
+
+    const btnText = document.getElementById("wizardTestBtnText");
+    const originalText = btnText ? btnText.textContent : "Test Connection";
+
+    // Loading state
+    wizardTestResult.classList.remove("hidden", "success", "error");
+    wizardTestResult.textContent = "⏳ Testing connection to pesatrouter.com...";
+    btnWizardTest.disabled = true;
+    if (btnText) btnText.textContent = "Testing...";
+    btnWizardTest.classList.add("loading");
+
+    try {
+      const res = await PesatAIEngine.testConnection({
+        apiBaseUrl: wizardBaseUrl?.value,
+        apiFormat: wizardApiFormat?.value,
+        apiKey: wizardApiKey?.value,
+        modelName: getModelName()
+      });
+      if (res.success) {
+        wizardTestResult.classList.add("success");
+        wizardTestResult.classList.remove("error", "hidden");
+        wizardTestResult.textContent = `✅ ${res.message}`;
+        wizardConnectionPassed = true;
+        appendLog(`⚡ Wizard test connection success: model ${res.model}`);
+      } else {
+        wizardTestResult.classList.add("error");
+        wizardTestResult.classList.remove("success", "hidden");
+        wizardTestResult.textContent = `❌ ${res.error}`;
+        wizardConnectionPassed = false;
+        appendLog(`⚠️ Wizard test connection failed: ${res.error}`, "WARN");
+      }
+    } catch (err) {
+      wizardTestResult.classList.add("error");
+      wizardTestResult.classList.remove("success", "hidden");
+      const friendly = globalThis.PesatAIEngine?.describeConnectionFailure?.(err) || "Failed to connect. Check internet, VPN/proxy, and Base URL.";
+      wizardTestResult.textContent = `❌ ${friendly}`;
+      wizardConnectionPassed = false;
+      appendLog(`⚠️ Wizard test connection failed: ${friendly}`, "WARN");
+    } finally {
+      btnWizardTest.disabled = false;
+      if (btnText) btnText.textContent = originalText;
+      btnWizardTest.classList.remove("loading");
+      // Enable Next button if connection passed
+      const btnNext2 = document.getElementById("btnWizardNext2");
+      if (btnNext2) btnNext2.disabled = !wizardConnectionPassed;
+    }
+  }
+
+  async function completeWizardSetup() {
+    const rawKey = (wizardApiKey?.value || "").trim();
+    if (!rawKey) {
+      await showAlert("API Key is required to use Pesat Agent. Get an API key at pesatrouter.com.");
+      wizardApiKey?.focus();
+      showWizardStep(1);
+      return;
+    }
+    if (!wizardConnectionPassed) {
+      await showAlert("Please test connection first before saving.");
+      showWizardStep(2);
+      return;
+    }
+
+    const sessionOnly = !!wizardSessionOnly?.checked;
+    const base = (wizardBaseUrl?.value || "").trim() || CFG.DEFAULT_API_BASE_URL;
+    const fmt = wizardApiFormat?.value || CFG.DEFAULT_API_FORMAT;
+
+    storedSettings = {
+      apiBaseUrl: base,
+      apiFormat: fmt,
+      apiKey: rawKey,
+      modelName: activeModelId,
+      sessionOnly,
+      googleClientId: storedSettings.googleClientId || "",
+      autoSwitchModel: !!storedSettings.autoSwitchModel
+    };
+
+    if (sessionOnly) {
+      try { await chrome.storage.session.set({ apiKey: rawKey }); } catch (e) {}
+      await chrome.storage.local.set({
+        apiBaseUrl: base,
+        apiFormat: fmt,
+        modelName: activeModelId,
+        pesat_models: modelsList,
+        sessionOnly: true
+      });
+      await chrome.storage.local.remove(["apiKey"]);
+    } else {
+      await chrome.storage.local.set({
+        apiBaseUrl: base,
+        apiFormat: fmt,
+        apiKey: rawKey,
+        modelName: activeModelId,
+        pesat_models: modelsList,
+        sessionOnly: false
+      });
+      try { await chrome.storage.session.remove(["apiKey"]); } catch (e) {}
+    }
+
+    await loadSettings();
+    if (onboardingModal) onboardingModal.classList.add("hidden");
+    wizardConnectionPassed = false;
+    showWizardStep(1);
+    appendLog("🎉 PesatRouter API key successfully configured.");
+    addMessageToCurrentSession(
+      "assistant",
+      "✅ **Configuration Successful!** The extension is connected directly to your **pesatrouter.com** account. Type an automation command or choose a quick button below.",
+      { skipClean: true }
+    );
   }
 
   function togglePasswordEye(inputEl, btnEl) {
@@ -2539,7 +2714,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function runTestConnectionUI(cfg, resultEl, btnEl) {
     if (!resultEl) return;
     resultEl.classList.remove("hidden", "success", "error");
-    resultEl.textContent = "⏳ Menguji koneksi ke pesatrouter.com...";
+    resultEl.textContent = "⏳ Testing connection to pesatrouter.com...";
     if (btnEl) btnEl.disabled = true;
 
     try {
@@ -2547,7 +2722,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (res.success) {
         resultEl.classList.add("success");
         resultEl.textContent = `✅ ${res.message} (Model: ${res.model})`;
-        appendLog(`⚡ Test Connection sukses: model ${res.model}`);
+        appendLog(`⚡ Test Connection success: model ${res.model}`);
       } else {
         resultEl.classList.add("error");
         resultEl.textContent = `❌ ${res.error}`;
@@ -2564,73 +2739,52 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (btnWizardTest) {
-    btnWizardTest.addEventListener("click", () => {
-      runTestConnectionUI(
-        {
-          apiBaseUrl: wizardBaseUrl?.value,
-          apiFormat: wizardApiFormat?.value,
-          apiKey: wizardApiKey?.value,
-          modelName: getModelName()
-        },
-        wizardTestResult,
-        btnWizardTest
-      );
-    });
+    btnWizardTest.addEventListener("click", runWizardTestConnection);
   }
 
-  if (btnWizardSave) {
-    btnWizardSave.addEventListener("click", async () => {
-      const rawKey = (wizardApiKey?.value || "").trim();
-      if (!rawKey) {
-        await showAlert("API Key wajib diisi untuk menggunakan Pesat Agent. Dapatkan API Key di pesatrouter.com.");
+  const btnWizardNext1 = document.getElementById("btnWizardNext1");
+  if (btnWizardNext1) {
+    btnWizardNext1.addEventListener("click", () => {
+      if (!validateWizardApiKey()) {
         wizardApiKey?.focus();
         return;
       }
+      showWizardStep(2);
+    });
+  }
 
-      const sessionOnly = !!wizardSessionOnly?.checked;
-      const base = (wizardBaseUrl?.value || "").trim() || CFG.DEFAULT_API_BASE_URL;
-      const fmt = wizardApiFormat?.value || CFG.DEFAULT_API_FORMAT;
+  const btnWizardBack2 = document.getElementById("btnWizardBack2");
+  if (btnWizardBack2) {
+    btnWizardBack2.addEventListener("click", () => showWizardStep(1));
+  }
 
-      storedSettings = {
-        apiBaseUrl: base,
-        apiFormat: fmt,
-        apiKey: rawKey,
-        modelName: activeModelId,
-        sessionOnly,
-        googleClientId: storedSettings.googleClientId || "",
-        autoSwitchModel: !!storedSettings.autoSwitchModel
-      };
+  const btnWizardNext2 = document.getElementById("btnWizardNext2");
+  if (btnWizardNext2) {
+    btnWizardNext2.addEventListener("click", () => {
+      showWizardStep(3);
+    });
+  }
 
-      if (sessionOnly) {
-        try { await chrome.storage.session.set({ apiKey: rawKey }); } catch (e) {}
-        await chrome.storage.local.set({
-          apiBaseUrl: base,
-          apiFormat: fmt,
-          modelName: activeModelId,
-          pesat_models: modelsList,
-          sessionOnly: true
-        });
-        await chrome.storage.local.remove(["apiKey"]);
-      } else {
-        await chrome.storage.local.set({
-          apiBaseUrl: base,
-          apiFormat: fmt,
-          apiKey: rawKey,
-          modelName: activeModelId,
-          pesat_models: modelsList,
-          sessionOnly: false
-        });
-        try { await chrome.storage.session.remove(["apiKey"]); } catch (e) {}
-      }
+  const btnWizardFinish = document.getElementById("btnWizardFinish");
+  if (btnWizardFinish) {
+    btnWizardFinish.addEventListener("click", completeWizardSetup);
+  }
 
-      await loadSettings();
-      if (onboardingModal) onboardingModal.classList.add("hidden");
-      appendLog("🎉 pesatrouter.com API key configured.");
-      addMessageToCurrentSession(
-        "assistant",
-        "✅ **Konfigurasi Berhasil!** Ekstensi terhubung langsung ke akun **pesatrouter.com** Anda. Silakan ketik perintah otomatisasi atau pilih tombol cepat di bawah.",
-        { skipClean: true }
-      );
+  const btnWizardClose2 = document.getElementById("btnWizardClose2");
+  if (btnWizardClose2) {
+    btnWizardClose2.addEventListener("click", () => {
+      onboardingModal?.classList.add("hidden");
+      wizardConnectionPassed = false;
+      showWizardStep(1);
+    });
+  }
+
+  const btnWizardClose3 = document.getElementById("btnWizardClose3");
+  if (btnWizardClose3) {
+    btnWizardClose3.addEventListener("click", () => {
+      onboardingModal?.classList.add("hidden");
+      wizardConnectionPassed = false;
+      showWizardStep(1);
     });
   }
 
@@ -3234,6 +3388,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     activeAbortController = new AbortController();
 
+    // Per-iteration LLM timeout to prevent hangs/freeze (abort after ~30s)
+    const llmTimeoutMs = 30000;
+    const llmTimeoutTimer = setTimeout(() => {
+      try { activeAbortController.abort(); } catch (e) {}
+    }, llmTimeoutMs);
+
     const doCall = (modelName) => PesatAIEngine.callLLMDirect({
       phase,
       prompt: promptText,
@@ -3290,6 +3450,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         throw handleFinalError(err);
       }
     }
+
+    clearTimeout(llmTimeoutTimer);
 
     if (res.visionFallback) {
       visionEnabled = false;
@@ -6611,7 +6773,7 @@ ATURAN KETAT:
           validated = globalThis.PesatAgentEngine.validatePlan(plannerData, {
             availableTools,
             maxSteps: CFG.MAX_PLAN_STEPS || 10,
-            taskRisk: activeTask.risk || "high"
+            taskRisk: activeTask?.risk || "high"
           });
           if (validated.valid) break;
           lastErrors = (validated.errors || []).join("; ");
@@ -6631,7 +6793,7 @@ ATURAN KETAT:
         activeTask.plan = [{
           id: "step-1", objective: goal.substring(0, 500), description: goal.substring(0, 500),
           kind: "act", dependencies: [], tool: null, inputs: {}, successCriteria: [],
-          sideEffect: "none", risk: activeTask.risk || "low", maxAttempts: 2, status: "pending"
+          sideEffect: "none", risk: activeTask?.risk || "low", maxAttempts: 2, status: "pending"
         }];
       }
       activeTask.status = "EXECUTING";
@@ -7185,6 +7347,33 @@ ${sub.description}
         addMessageToCurrentSession("assistant", "", agentCardPayload);
       }
 
+      // Format web search results for user-friendly display
+      if (execActionType === "web_search" && exec.success && exec.results) {
+        const summarySources = exec.results || [];
+        const officialSources = exec.officialSources || [];
+        let msg = `🔍 **Web Search: "${exec.query}"**\n\n`;
+
+        if (summarySources.length > 0) {
+          msg += "**Summary:**\n";
+          summarySources.forEach((s, i) => {
+            msg += `${i + 1}. ${s.title}\n   ${s.snippet || "(no snippet available)"}\n   🔗 [Open source](${s.url})\n\n`;
+          });
+        }
+
+        if (officialSources.length > 0) {
+          msg += "**---\nOfficial Sources (reference):**\n";
+          officialSources.forEach((s, i) => {
+            msg += `${summarySources.length + i + 1}. [${s.title}](${s.url})\n`;
+          });
+          msg += "\n";
+        }
+
+        msg += `*Searched via ${exec.engine.toUpperCase()}*`;
+
+        addMessageToCurrentSession("assistant", msg, { skipClean: true });
+        exec.message = msg;
+      }
+
       if (execActionType === "navigate" && exec.success) {
         lastNavigationWasRecent = true;
       }
@@ -7410,7 +7599,7 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
         const validated = globalThis.PesatAgentEngine?.validatePlan?.(parsed, {
           availableTools,
           maxSteps: Math.max(1, Math.min(7, (CFG.MAX_PLAN_STEPS || 10) - doneItems.length)),
-          taskRisk: activeTask.risk || "high"
+          taskRisk: activeTask?.risk || "high"
         });
         if (!validated?.valid) throw Object.assign(new Error(`Rencana alternatif ditolak: ${(validated?.errors || []).join("; ")}`), { code: "INVALID_INPUT" });
         const newItems = validated.plan;

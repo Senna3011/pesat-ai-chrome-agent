@@ -216,102 +216,142 @@
       </div>
     </div>
 
-    <!-- ONBOARDING WIZARD MODAL (First-Run BYOK - Matches Screenshot_17) -->
+    <!-- ONBOARDING WIZARD MODAL (First-Run BYOK - 3 Step Guided Setup) -->
     <div class="modal-overlay hidden" id="onboardingModal">
-      <div class="provider-config-card">
-        <!-- Provider Header Bar -->
-        <div class="provider-header-bar">
-          <div class="provider-title-group">
-            <div class="provider-logo-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-              </svg>
+      <div class="provider-config-card wizard-card">
+        <!-- Step Progress Indicator -->
+        <div class="wizard-progress">
+          <div class="wizard-step-indicator" id="wizardStep1" data-step="1">
+            <span class="step-number">1</span>
+            <span class="step-label">Enter API Key</span>
+          </div>
+          <div class="wizard-step-connector"></div>
+          <div class="wizard-step-indicator" id="wizardStep2" data-step="2">
+            <span class="step-number">2</span>
+            <span class="step-label">Test &amp; Save Connection</span>
+          </div>
+          <div class="wizard-step-connector"></div>
+          <div class="wizard-step-indicator" id="wizardStep3" data-step="3">
+            <span class="step-number">3</span>
+            <span class="step-label">Welcome</span>
+          </div>
+        </div>
+
+        <!-- Step 1: API Key Entry -->
+        <div class="wizard-step wizard-step-active" id="wizardStep1Panel">
+          <div class="provider-header-bar">
+            <div class="provider-title-group">
+              <div class="provider-logo-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+              </div>
+              <h2 class="provider-title">PesatRouter</h2>
             </div>
-            <h2 class="provider-title">PesatRouter</h2>
+            <div class="provider-header-actions">
+              <label class="toggle-switch small" title="Provider Active">
+                <input type="checkbox" id="wizardProviderToggle" checked />
+                <span class="toggle-slider"></span>
+              </label>
+              <button type="button" class="btn-icon-ghost" id="btnWizardClose" title="Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
           </div>
-          <div class="provider-header-actions">
-            <label class="toggle-switch small" title="Provider Active">
-              <input type="checkbox" id="wizardProviderToggle" checked />
-              <span class="toggle-slider"></span>
-            </label>
-            <button type="button" class="btn-icon-ghost" id="btnWizardClose" title="Close">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
+
+          <!-- Provider selection -->
+          <div class="config-field-group">
+            <label class="config-field-label" for="wizardProvider">API Provider</label>
+            <div class="config-select-wrapper">
+              <select id="wizardProvider" class="config-select">
+                <option value="pesatrouter" selected>PesatRouter</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="openai">OpenAI</option>
+                <option value="google">Google Gemini (OpenAI-compat)</option>
+                <option value="custom">Custom (Own URL)</option>
+              </select>
+            </div>
+            <p class="config-field-hint">Choose an API provider. Base URL is adjusted automatically (editable).</p>
+          </div>
+
+          <!-- Base URL -->
+          <div class="config-field-group">
+            <label class="config-field-label" for="wizardBaseUrl">Base URL</label>
+            <div class="config-input-wrapper">
+              <input type="text" id="wizardBaseUrl" class="config-input" value="https://api.pesatrouter.com/v1" placeholder="https://api.pesatrouter.com/v1" />
+            </div>
+            <p class="config-field-hint">Endpoint must be OpenAI-compatible (…/v1/chat/completions). Agent mode requires function-calling support.</p>
+          </div>
+
+          <!-- API format -->
+          <div class="config-field-group">
+            <label class="config-field-label" for="wizardApiFormat">API Format</label>
+            <div class="config-select-wrapper">
+              <select id="wizardApiFormat" class="config-select">
+                <option value="openai-chat" selected>Chat completions (/chat/completions)</option>
+                <option value="anthropic-messages" disabled>Anthropic Messages (/messages)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- API key -->
+          <div class="config-field-group">
+            <div class="config-label-row">
+              <label class="config-field-label" for="wizardApiKey">API Key</label>
+              <a href="https://pesatrouter.com" target="_blank" class="link-get-key">Get key at pesatrouter.com →</a>
+            </div>
+            <div class="config-input-wrapper password-wrapper">
+              <input type="password" id="wizardApiKey" class="config-input" placeholder="sk-..." autocomplete="off" />
+              <button type="button" class="btn-eye-toggle" id="btnToggleWizardKey" title="Show/Hide">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="wizard-step-actions">
+            <button type="button" class="btn btn-secondary-pill btn-wizard-next" id="btnWizardNext1">Continue to Test Connection</button>
           </div>
         </div>
 
-        <!-- Provider selection -->
-        <div class="config-field-group">
-          <label class="config-field-label" for="wizardProvider">API Provider</label>
-          <div class="config-select-wrapper">
-            <select id="wizardProvider" class="config-select">
-              <option value="pesatrouter" selected>PesatRouter</option>
-              <option value="openrouter">OpenRouter</option>
-              <option value="openai">OpenAI</option>
-              <option value="google">Google Gemini (OpenAI-compat)</option>
-              <option value="custom">Custom (own Base URL)</option>
-            </select>
+        <!-- Step 2: Test Connection -->
+        <div class="wizard-step hidden" id="wizardStep2Panel">
+          <div class="provider-header-bar">
+            <div class="provider-title-group">
+              <div class="provider-logo-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+              </div>
+              <h2 class="provider-title">Test Connection</h2>
+            </div>
+            <div class="provider-header-actions">
+              <button type="button" class="btn-icon-ghost" id="btnWizardClose2" title="Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
           </div>
-          <p class="config-field-hint">Choose an API provider. Base URL is adjusted automatically (editable).</p>
-        </div>
 
-        <!-- Base URL -->
-        <div class="config-field-group">
-          <label class="config-field-label" for="wizardBaseUrl">Base URL</label>
-          <div class="config-input-wrapper">
-            <input type="text" id="wizardBaseUrl" class="config-input" value="https://api.pesatrouter.com/v1" placeholder="https://api.pesatrouter.com/v1" />
+          <div class="config-field-group">
+            <label class="config-field-label">Verify API Key</label>
+            <p class="config-field-hint">We will verify your key before saving. Make sure internet is active and VPN/proxy is not blocking.</p>
           </div>
-          <p class="config-field-hint">Endpoint must be OpenAI-compatible (…/v1/chat/completions). Agent mode requires function-calling support.</p>
-        </div>
 
-        <!-- API format -->
-        <div class="config-field-group">
-          <label class="config-field-label" for="wizardApiFormat">Format API</label>
-          <div class="config-select-wrapper">
-            <select id="wizardApiFormat" class="config-select">
-              <option value="openai-chat" selected>Chat completions (/chat/completions)</option>
-              <option value="anthropic-messages" disabled>Anthropic Messages (/messages)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- API key -->
-        <div class="config-field-group">
-          <div class="config-label-row">
-            <label class="config-field-label" for="wizardApiKey">API key</label>
-            <a href="https://pesatrouter.com" target="_blank" class="link-get-key">Get a key at pesatrouter.com →</a>
-          </div>
-          <div class="config-input-wrapper password-wrapper">
-            <input type="password" id="wizardApiKey" class="config-input" placeholder="sk-..." autocomplete="off" />
-            <button type="button" class="btn-eye-toggle" id="btnToggleWizardKey" title="Show/Hide">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Model list header -->
-        <div class="model-list-header">
-          <span class="model-list-title">Model List</span>
-          <button type="button" class="btn-add-model" id="btnWizardAddModel">+ Add model</button>
-        </div>
-
-        <!-- Model items list (pesat-lite, pesat-pro, pesat-flash) -->
-        <div class="model-items-container" id="wizardModelItemsList"></div>
-
-        <!-- Extra controls in onboarding modal -->
-        <div class="config-bottom-actions">
-          <div class="test-row">
+          <!-- Test row -->
+          <div class="config-bottom-actions test-row">
             <button type="button" class="btn-test-conn" id="btnWizardTest">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
               </svg>
-              <span>Test Connection</span>
+              <span id="wizardTestBtnText">Test Connection</span>
             </button>
             <label class="session-only-label">
               <input type="checkbox" id="wizardSessionOnly" />
@@ -319,7 +359,70 @@
             </label>
           </div>
           <div class="test-result-alert hidden" id="wizardTestResult"></div>
-          <button type="button" class="btn-save-provider" id="btnWizardSave">Save & Start Using</button>
+
+          <div class="wizard-step-actions">
+            <button type="button" class="btn btn-secondary-pill btn-wizard-back" id="btnWizardBack2">Back</button>
+            <button type="button" class="btn btn-primary-pill btn-wizard-next" id="btnWizardNext2" disabled>Save &amp; Start Using</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Welcome -->
+        <div class="wizard-step hidden" id="wizardStep3Panel">
+          <div class="provider-header-bar">
+            <div class="provider-title-group">
+              <div class="provider-logo-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+              </div>
+              <h2 class="provider-title">Welcome</h2>
+            </div>
+            <div class="provider-header-actions">
+              <button type="button" class="btn-icon-ghost" id="btnWizardClose3" title="Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="wizard-welcome-content">
+            <div class="welcome-icon">🎉</div>
+            <h3>Pesat AI Ready to Use!</h3>
+            <p>Your API key has been verified and saved. You can now run browser automation, summarize web pages, and auto-fill forms.</p>
+
+            <div class="welcome-quick-tips">
+              <div class="tip-item">
+                <span class="tip-icon">✨</span>
+                <div>
+                  <strong>Summarize this page</strong>
+                  <span>Click the "Summary" chip or type a summary command in the composer.</span>
+                </div>
+              </div>
+              <div class="tip-item">
+                <span class="tip-icon">📝</span>
+                <div>
+                  <strong>Auto-fill form</strong>
+                  <span>Type "fill form with my data" to fill web fields.</span>
+                </div>
+              </div>
+              <div class="tip-item">
+                <span class="tip-icon">📄</span>
+                <strong>Create document</strong>
+                <span>Create a report from page information and save to Google Docs.</span>
+              </div>
+            </div>
+
+            <div class="welcome-model-selection">
+              <label class="config-field-label">Default Model</label>
+              <div class="model-items-container" id="wizardWelcomeModelList"></div>
+            </div>
+          </div>
+
+          <div class="wizard-step-actions">
+            <button type="button" class="btn btn-primary-pill btn-wizard-finish" id="btnWizardFinish">Start Using Pesat AI</button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 // skills/web-search.js - Live Web Search Skill (no API key)
-// Mencari info terkini via DuckDuckGo HTML (utama) / Bing (fallback) dengan
-// menavigasi tab lalu mengekstrak hasil (judul, URL bersih, cuplikan).
+// Mencari info terkini via Bing (utama) / DuckDuckGo (fallback) dengan
+// mengekstrak hasil dari halaman pencarian (judul, URL, cuplikan).
 (() => {
   const clean = (url) => {
     try {
@@ -10,6 +10,8 @@
     }
   };
 
+  const MAX_SUMMARY_SOURCES = 3;
+
   const WebSearchSkill = {
     name: "web-search",
     description: "Live web search for up-to-date information (news, prices, official data) without an API key. Returns clean result links.",
@@ -18,12 +20,12 @@
         type: "function",
         function: {
           name: "web_search",
-          description: "Search the live web for current information and return a list of results (title, clean URL, snippet). Use for real-time/terkini queries.",
+          description: "Search the live web for current information and return results with titles, URLs, and snippets. Use for real-time/terkini queries.",
           parameters: {
             type: "object",
             properties: {
               query: { type: "string", minLength: 2, maxLength: 400, description: "Search query / topic." },
-              maxResults: { type: "number", minimum: 1, maximum: 10, description: "Maximum results to return (default 6)." }
+              maxResults: { type: "number", minimum: 1, maximum: 10, description: "Maximum results to return (default 8)." }
             },
             required: ["query"],
             additionalProperties: false
@@ -32,7 +34,7 @@
       }
     ],
 
-    systemPromptRules: "- Use the `web_search` tool when the user asks for up-to-date/real-time info (today's news, latest prices/rates, updated official data). Present a **Sources** section with clean clickable links. Never fabricate data you could not retrieve.",
+    systemPromptRules: "- Use the `web_search` tool when the user asks for up-to-date/real-time info (today's news, latest prices/rates, updated official data). Present a **Sources** section with clean clickable links. Never fabricate data you could not retrieve. Provide a concise summary in Indonesian based on the retrieved sources. Use at most 3 sources for the summary; list remaining sources under **Sumber Resmi** with their URLs.",
 
     async execute(toolName, params, ctx = {}) {
       if (toolName !== "web_search") {
@@ -40,7 +42,7 @@
       }
 
       const query = String(params?.query || "").trim();
-      const maxResults = Math.min(Math.max(Number(params?.maxResults) || 6, 1), 10);
+      const maxResults = Math.min(Math.max(Number(params?.maxResults) || 8, 1), 10);
       if (query.length < 2) {
         return { success: false, error: "Query too short." };
       }
@@ -51,8 +53,8 @@
           : `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
         ctx.showStatusIndicator?.(`Searching the web (${engine})...`);
         await ctx.sendToBackground?.({ action: "NAVIGATE_TAB", url });
-        await new Promise(r => setTimeout(r, 1600));
-        await ctx.sendToContentScript?.({ type: "WAIT_FOR_DOM_STABLE", maxWaitMs: 3000, stableWindowMs: 500 }).catch?.(() => {});
+        await new Promise(r => setTimeout(r, 800));
+        await ctx.sendToContentScript?.({ type: "WAIT_FOR_DOM_STABLE", maxWaitMs: 2000, stableWindowMs: 300 }).catch?.(() => {});
         const res = await ctx.sendToContentScript?.({ type: "EXTRACT_WEB_RESULTS", maxResults });
         const items = Array.isArray(res?.results) ? res.results : [];
         return items
@@ -62,10 +64,10 @@
       };
 
       let results = [];
-      let engine = "duckduckgo";
+      let engine = "bing";
       try {
-        results = await runEngine("duckduckgo");
-        if (!results.length) { engine = "bing"; results = await runEngine("bing"); }
+        results = await runEngine("bing");
+        if (!results.length) { engine = "duckduckgo"; results = await runEngine("duckduckgo"); }
       } catch (err) {
         return { success: false, error: `Web search failed: ${err.message}` };
       }
@@ -74,11 +76,20 @@
         return { success: false, error: `No results for "${query}".`, results: [], engine };
       }
 
+      // Pisahkan sumber untuk ringkasan (maks 3) dan sumber tambahan (daftar resmi)
+      const summarySources = results.slice(0, MAX_SUMMARY_SOURCES);
+      const officialSources = results.slice(MAX_SUMMARY_SOURCES).map(r => ({
+        title: r.title,
+        url: r.url
+      }));
+
       return {
         success: true,
         engine,
         query,
-        results,
+        results: summarySources,
+        officialSources,
+        totalResults: results.length,
         message: `Found ${results.length} result(s) for "${query}".`
       };
     }

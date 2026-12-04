@@ -577,7 +577,7 @@ html, body {
   border: 2.2px solid var(--brand-blue-border);
   border-top-color: var(--brand-blue);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spinSoft 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   flex-shrink: 0;
 }
 
@@ -1392,7 +1392,7 @@ html, body {
   border: 2px solid rgba(59, 130, 246, 0.2);
   border-top-color: var(--accent-primary);
   border-radius: 50%;
-  animation: spin 0.65s linear infinite;
+  animation: spinStatus 0.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   flex-shrink: 0;
 }
 
@@ -1403,7 +1403,15 @@ html, body {
   letter-spacing: 0.1px;
 }
 
-@keyframes spin {
+@keyframes spinStatus {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinAgent {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinTimeline {
   to { transform: rotate(360deg); }
 }
 
@@ -3779,7 +3787,7 @@ textarea::placeholder {
 
 					.agent-status-icon-svg.rotating {
 					  color: #D97706;
-					  animation: spin 1.4s linear infinite;
+					  animation: spinAgent 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 					}
 
 					.agent-status-icon-svg.success {
@@ -3887,7 +3895,7 @@ textarea::placeholder {
 					  border: 2px solid rgba(217, 119, 6, 0.25);
 					  border-top-color: #D97706;
 					  border-radius: 50%;
-					  animation: spin 0.8s linear infinite;
+					  animation: spinTimeline 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 					  display: inline-block;
 					}
 
@@ -5465,4 +5473,304 @@ button.destructive:focus-visible,
   border-radius: 8px;
   font-size: 14px;
   box-sizing: border-box;
+}
+
+/* ==========================================================================
+   ONBOARDING WIZARD - 3 STEP GUIDED SETUP
+   ========================================================================== */
+.wizard-card {
+  max-width: 480px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.wizard-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 0 8px;
+}
+
+.wizard-step-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  z-index: 2;
+}
+
+.wizard-step-indicator .step-number {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.wizard-step-indicator .step-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-align: center;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.wizard-step-indicator.active .step-number {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #FFFFFF;
+}
+
+.wizard-step-indicator.active .step-label {
+  color: var(--accent-primary);
+}
+
+.wizard-step-indicator.completed .step-number {
+  background: var(--status-green);
+  border-color: var(--status-green);
+  color: #FFFFFF;
+}
+
+.wizard-step-indicator.completed .step-label {
+  color: var(--status-green-text);
+}
+
+.wizard-step-connector {
+  flex: 1;
+  height: 2px;
+  background: var(--border-subtle);
+  z-index: 1;
+}
+
+.wizard-step-connector.completed {
+  background: var(--status-green);
+}
+
+.wizard-step {
+  display: none;
+  animation: wizardStepFade 0.2s ease;
+}
+
+.wizard-step.wizard-step-active {
+  display: block;
+}
+
+.wizard-step-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  gap: 12px;
+}
+
+.wizard-step-actions .btn {
+  flex: 1;
+}
+
+.btn-wizard-next:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.wizard-welcome-content {
+  text-align: center;
+  padding: 20px 0;
+}
+
+.welcome-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.wizard-welcome-content h3 {
+  margin: 0 0 12px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.wizard-welcome-content p {
+  margin: 0 0 24px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.welcome-quick-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.tip-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.tip-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.tip-item > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.tip-item strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.tip-item span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.welcome-model-selection {
+  margin-top: 24px;
+  text-align: left;
+}
+
+@keyframes wizardStepFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Test button loading state */
+.btn-test-conn.loading {
+  position: relative;
+  color: transparent !important;
+}
+
+.btn-test-conn.loading::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spinBtn 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes spinBtn {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* Test result alert */
+.test-result-alert {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.test-result-alert.success {
+  background: var(--status-green-soft);
+  color: var(--status-green-text);
+  border: 1px solid var(--status-green-border);
+}
+
+.test-result-alert.error {
+  background: var(--status-red-soft);
+  color: var(--status-red);
+  border: 1px solid var(--status-red-border);
+}
+
+/* Settings panel - advanced settings collapsible */
+.advanced-section {
+  margin-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 16px;
+}
+
+.advanced-summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.advanced-summary:hover {
+  color: var(--text-primary);
+}
+
+.advanced-body {
+  margin-top: 8px;
+  padding: 12px 16px;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+}
+
+.advanced-body.hidden {
+  display: none;
+}
+
+/* Google easy tip - user friendly */
+.google-easy-tip {
+  background: var(--brand-blue-soft);
+  border: 1px solid var(--brand-blue-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 16px 0;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.tip-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.tip-content strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.tip-content p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
