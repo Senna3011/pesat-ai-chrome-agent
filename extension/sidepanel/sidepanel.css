@@ -1347,6 +1347,10 @@ html, body {
   line-height: 1.5;
 }
 
+.text-secondary {
+  color: var(--text-secondary);
+}
+
 .chat-markdown-link {
   color: var(--brand-primary) !important;
   text-decoration: underline;

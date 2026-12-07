@@ -34,7 +34,7 @@
       }
     ],
 
-    systemPromptRules: "- Use the `web_search` tool when the user asks for up-to-date/real-time info (today's news, latest prices/rates, updated official data). Present a **Sources** section with clean clickable links. Never fabricate data you could not retrieve. Provide a concise summary in Indonesian based on the retrieved sources. Use at most 3 sources for the summary; list remaining sources under **Sumber Resmi** with their URLs.",
+    systemPromptRules: "- Use the `web_search` tool when the user asks for up-to-date/real-time info (today's news, latest prices/rates, updated official data). Present a **Sources** section with clean clickable links. Never fabricate data you could not retrieve. Provide a concise summary in English based on the retrieved sources. Use at most 3 sources for the summary; list remaining sources under **Official Sources** with their URLs.",
 
     async execute(toolName, params, ctx = {}) {
       if (toolName !== "web_search") {

@@ -228,12 +228,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       btnAgentMode.className = "composer-mode-pill mode-planning";
       if (agentModeIcon) agentModeIcon.textContent = "📋";
       if (agentModeText) agentModeText.textContent = "Plan";
-      btnAgentMode.title = "Mode: Planning (Wajib persetujuan user setelah rencana dibuat). Klik untuk beralih ke Full Mode.";
+      btnAgentMode.title = "Mode: Planning (Requires user approval after plan is created). Click to switch to Full Mode.";
     } else {
       btnAgentMode.className = "composer-mode-pill";
       if (agentModeIcon) agentModeIcon.textContent = "⚡";
       if (agentModeText) agentModeText.textContent = "Full";
-      btnAgentMode.title = "Mode: Full (Eksekusi otomatis sampai selesai). Klik untuk beralih ke Planning Mode.";
+      btnAgentMode.title = "Mode: Full (Auto-execute until done). Click to switch to Planning Mode.";
     }
   }
 
@@ -639,7 +639,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderSessionList() {
     sessionList.innerHTML = "";
     if (sessions.length === 0) {
-      sessionList.innerHTML = '<div class="history-empty">Belum ada riwayat sesi.</div>';
+      sessionList.innerHTML = '<div class="history-empty">No session history yet.</div>';
       return;
     }
 
@@ -1499,7 +1499,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         askHtml += `</div>`;
       } else if (msg.answered) {
-        askHtml += `<div style="font-size:14px;color:var(--text-accent);margin-top:8px;">✔️ Dijawab: ${escapeHtml(msg.answered)}</div>`;
+        askHtml += `<div style="font-size:14px;color:var(--text-accent);margin-top:8px;">✔️ Answered: ${escapeHtml(msg.answered)}</div>`;
       }
       askHtml += `
           </div>
@@ -1514,7 +1514,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="confirm-icon-badge">🛡️</div>
             <div class="confirm-title-wrap">
               <div class="confirm-title">Izin Akses — Konfirmasi Tindakan</div>
-              <div class="confirm-subtitle">${escapeHtml(c.description || "Agen memerlukan persetujuan untuk melanjutkan tindakan ini:")}</div>
+              <div class="confirm-subtitle">${escapeHtml(c.description || "Agent requires approval to proceed with this action:")}</div>
             </div>
           </div>
 
@@ -1669,7 +1669,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } else if (msg.multiAgent) {
       const { navigator, validator, finalAnswer } = msg.multiAgent;
-      const progress = validator ? (validator.success ? "Memverifikasi selesai" : "Memverifikasi") : (navigator ? "Menjalankan tindakan" : "Menganalisis");
+      const progress = validator ? (validator.success ? "Verifying complete" : "Verifying") : (navigator ? "Executing action" : "Analyzing");
       contentHtml = `<div class="agent-pipeline-container"><div class="agent-card"><div class="agent-card-header">Progress</div><div class="agent-card-body">${escapeHtml(progress)}</div></div></div>`;
       if (finalAnswer) contentHtml += `<div class="message-bubble markdown-body" style="margin-top:8px;">${parseMarkdown(finalAnswer)}</div>`;
     } else {
@@ -2676,7 +2676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         bugReportAlert.style.background = "rgba(239, 68, 68, 0.2)";
         bugReportAlert.style.border = "1px solid rgba(239, 68, 68, 0.4)";
         bugReportAlert.style.color = "#fca5a5";
-        bugReportAlert.textContent = "Silakan tuliskan deskripsi kendala terlebih dahulu.";
+        bugReportAlert.textContent = "Please write a description of the issue first.";
       }
       return;
     }
@@ -2717,7 +2717,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           bugReportAlert.style.background = "rgba(16, 185, 129, 0.2)";
           bugReportAlert.style.border = "1px solid rgba(16, 185, 129, 0.4)";
           bugReportAlert.style.color = "#86efac";
-          bugReportAlert.textContent = "✅ Laporan bug berhasil dikirim! Terima kasih atas masukan Anda.";
+          bugReportAlert.textContent = "✅ Bug report sent successfully! Thank you for your feedback.";
         }
         setTimeout(() => {
           closeBugReportModal();
@@ -2728,7 +2728,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           bugReportAlert.style.background = "rgba(239, 68, 68, 0.2)";
           bugReportAlert.style.border = "1px solid rgba(239, 68, 68, 0.4)";
           bugReportAlert.style.color = "#fca5a5";
-          bugReportAlert.textContent = response?.error || "Gagal mengirim laporan. Coba lagi.";
+          bugReportAlert.textContent = response?.error || "Failed to send report. Please try again.";
         }
       }
     });
@@ -2984,7 +2984,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showByokGateMessage() {
     addMessageToCurrentSession(
       "assistant",
-      "⚠️ **API Key pesatrouter.com Belum Dikonfigurasi**\n\nUntuk menjalankan instruksi otomatisasi, Anda wajib memiliki API Key dari [pesatrouter.com](https://pesatrouter.com).\n\nSilakan klik tombol **⚙️ Pengaturan** di pojok kanan atas untuk memasukkan Base URL dan API Key Anda.",
+      "⚠️ **pesatrouter.com API Key Not Configured**\n\nTo run automation instructions, you need an API Key from [pesatrouter.com](https://pesatrouter.com).\n\nPlease click the **⚙️ Settings** button in the top right to enter your Base URL and API Key.",
       { skipClean: true }
     );
     if (onboardingModal) onboardingModal.classList.remove("hidden");
@@ -3046,7 +3046,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const res = await sendToBackground({ action: "GOOGLE_DISCONNECT" });
         if (res && res.success) {
           appendLog("Koneksi Google diputuskan.");
-          showGoogleAlert("info", "Koneksi Google diputuskan. Otomatisasi tab Google Sheets/Docs tetap berfungsi normal.");
+          showGoogleAlert("info", "Google connection disconnected. Google Sheets/Docs tab automation still works normally.");
         }
       } else {
         if (!customId) {
@@ -3072,7 +3072,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (errText.includes("belum terpasang") || errText.includes("belum diisi")) {
             const detailsEl = document.querySelector(".advanced-google-details");
             if (detailsEl) detailsEl.open = true;
-            showGoogleAlert("info", "💡 <strong>Otomatisasi Tab Sudah Aktif (Tanpa Login):</strong><br>Anda dapat langsung meminta AI Agent membuka dan mengedit Google Sheets atau Docs Anda di tab browser Chrome tanpa login akun di sini.<br><br><small style='color:var(--text-secondary);'>Jika Anda ingin menghubungkan API latar belakang, masukkan Client ID pada menu Pengaturan Client ID di bawah.</small>");
+            showGoogleAlert("info", "💡 <strong>Otomatisasi Tab Sudah Aktif (Tanpa Login):</strong><br>Anda dapat langsung meminta AI Agent membuka dan mengedit Google Sheets atau Docs Anda di tab browser Chrome tanpa login akun di sini.<br><br><small class='text-secondary'>Jika Anda ingin menghubungkan API latar belakang, masukkan Client ID pada menu Pengaturan Client ID di bawah.</small>");
           } else {
             showGoogleAlert("error", `❌ ${errText}`);
           }
@@ -3109,7 +3109,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (btnToggleGoogleGuide && googleGuideBox) {
     btnToggleGoogleGuide.addEventListener("click", () => {
       const isHidden = googleGuideBox.classList.toggle("hidden");
-      btnToggleGoogleGuide.textContent = isHidden ? "📖 Panduan Cara Buat" : "✕ Tutup Panduan";
+      btnToggleGoogleGuide.textContent = isHidden ? "📖 How to Create" : "✕ Close Guide";
     });
   }
 
@@ -3132,7 +3132,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               resolved = true;
               resolve({
                 success: false,
-                error: "Content script tidak merespon setelah beberapa percobaan. Halaman mungkin sedang memuat atau terproteksi."
+                error: "Content script did not respond after several attempts. The page may still be loading or protected."
               });
             }
           }
@@ -3154,7 +3154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 resolve({ success: false, error: chrome.runtime.lastError.message });
               } else {
                 resolved = true;
-                resolve(response?.data || response || { success: false, error: "Tidak ada respons" });
+                resolve(response?.data || response || { success: false, error: "No response" });
               }
             }
           }
@@ -3193,7 +3193,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (chrome.runtime.lastError) {
             resolve({ success: false, error: chrome.runtime.lastError.message });
           } else {
-            resolve(response || { success: false, error: "Tidak ada respons" });
+            resolve(response || { success: false, error: "No response" });
           }
         }
       });
@@ -3411,7 +3411,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function callLLM(phase, promptText, { image = null, isSummarize = false, onChunk = null } = {}) {
     if (!isConfigured()) {
       showByokGateMessage();
-      throw new Error("API Key pesatrouter belum diatur.");
+      throw new Error("pesatrouter API Key is not set.");
     }
 
     const session = getCurrentSession();
@@ -3864,7 +3864,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (card) {
               const actionsRow = card.querySelector(".plan-approval-actions");
               if (actionsRow) {
-                actionsRow.innerHTML = `<span style="color:var(--text-primary); font-size:14px; font-weight:600;">⛔ Rencana Dibatalkan</span>`;
+                actionsRow.innerHTML = `<span style="color:var(--text-primary); font-size:14px; font-weight:600;">⛔ Plan Cancelled</span>`;
               }
             }
             if (planApprovalResolver) {
@@ -3895,7 +3895,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         skipClean: true,
         confirmation: {
           action: actionName,
-          description: "Agen meminta izin untuk mengeksekusi tindakan berikut pada peramban:",
+          description: "Agent requests permission to execute the following action in the browser:",
           target: targetText,
           preview: snippet,
           detail: describeActionForConfirm(resObj),
@@ -3920,7 +3920,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       addMessageToCurrentSession("assistant", question, {
         askUser: {
           question,
-          options: Array.isArray(options) && options.length > 0 ? options : ["Ya, lanjutkan", "Batalkan"]
+          options: Array.isArray(options) && options.length > 0 ? options : ["Yes, continue", "Cancel"]
         }
       });
       appendLog(`🤔 Task paused — awaiting user answer: "${question}"`);
@@ -3958,10 +3958,10 @@ Jumlah Elemen Interaktif: ${d.elementsCount}
 ${errorBlock}
 <untrusted_web_data source="${d.url}">
 [KONTEN TEKS HALAMAN]
-${(d.pageContent || "(Tidak ada konten teks utama)").substring(0, 3000)}
+${(d.pageContent || "(No main text content)").substring(0, 3000)}
 
 [DAFTAR ELEMEN SEMANTIK [@eN]]
-${d.reducedDOM || "(Tidak ada elemen interaktif)"}
+${d.reducedDOM || "(No interactive elements)"}
 </untrusted_web_data>
       `.trim();
     }
@@ -3971,7 +3971,7 @@ Judul: ${d.title} | URL: ${d.url} | Elemen: ${d.elementsCount}
 ${errorBlock}
 <untrusted_web_data source="${d.url}">
 [DAFTAR ELEMEN SEMANTIK TERKINI [@eN]]
-${d.reducedDOM || "(Tidak ada elemen interaktif)"}
+${d.reducedDOM || "(No interactive elements)"}
 </untrusted_web_data>
     `.trim();
   }

@@ -131,7 +131,7 @@
               if (data.usage) streamUsage = data.usage;
               const choice = data.choices?.[0];
               const contentDelta = choice?.delta?.content ?? data.reply;
-              const reasoningDelta = choice?.delta?.reasoning_content;
+              const reasoningDelta = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
 
               if (contentDelta !== undefined && contentDelta !== null && contentDelta !== "") {
                 accumulatedContent += contentDelta;
@@ -153,7 +153,7 @@
     }
 
     const finalReply = accumulatedContent.trim() ? accumulatedContent : accumulatedReasoning;
-    return { reply: finalReply, success: true, usage: streamUsage || null };
+    return { reply: finalReply, reasoning: accumulatedReasoning || "", success: true, usage: streamUsage || null };
   }
 
   const ApiClient = {

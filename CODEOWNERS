@@ -1,0 +1,5 @@
+# CODEOWNERS - Pesat Agent
+# Peraturan pemilikan file untuk code review dan triage.
+
+# Semua file di bawah pemeliharaan tim pesat-agent-maintainers.
+* @pesat-agent-maintainers
