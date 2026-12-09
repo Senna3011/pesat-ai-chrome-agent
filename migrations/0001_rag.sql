@@ -118,3 +118,12 @@ CREATE TABLE audit_events (
   created_at TEXT NOT NULL
 );
 CREATE INDEX audit_tenant_created ON audit_events(tenant_id, created_at DESC);
+
+-- Daily usage quota for free-tier backend users
+CREATE TABLE usage_quota (
+  user_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  chat_count INTEGER NOT NULL DEFAULT 0,
+  rag_count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, date)
+);

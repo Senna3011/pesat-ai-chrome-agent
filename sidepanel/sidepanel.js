@@ -2158,8 +2158,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           m.name = newName.trim();
           m.id = newName.trim();
           saveModelsConfig();
-          renderAllModelLists();
-        }
+    renderAllModelLists();
+    refreshQuotaStatus();
+  }
       });
 
       // Hapus model
@@ -2328,6 +2329,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderAllModelLists();
   }
 
+  // ── Fetch & display backend daily quota (free tier) ──
+  async function refreshQuotaStatus() {
+    const group = document.getElementById("quotaStatusGroup");
+    const text = document.getElementById("quotaStatusText");
+    if (!group || !text) return;
+    // Hanya tampil jika pakai backend Pesat (tanpa API key)
+    const hasKey = !!(storedSettings.apiKey && storedSettings.apiKey.trim());
+    if (hasKey) { group.style.display = "none"; return; }
+    group.style.display = "";
+    try {
+      const backendUrl = (globalThis.PESAT_CONFIG?.CANONICAL_BACKEND_URL || "https://pesat-ai.pages.dev").replace(/\/+$/, "");
+      const token = await (typeof getBackendSessionToken === "function" ? getBackendSessionToken() : Promise.resolve(null));
+      if (!token) { text.textContent = "Connect Google account to view quota."; return; }
+      const res = await fetch(`${backendUrl}/api/quota`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) { text.textContent = "Quota info unavailable."; return; }
+      const data = await res.json();
+      const q = data || {};
+      text.textContent = `Chat: ${q.chat?.used || 0}/${q.chat?.limit || 10}  |  RAG: ${q.rag?.used || 0}/${q.rag?.limit || 5} (resets daily)`;
+    } catch (e) {
+      text.textContent = "Quota info unavailable.";
+    }
+  }
+
   function getApiBaseUrl() {
     return (storedSettings.apiBaseUrl && storedSettings.apiBaseUrl.trim()) || CFG.DEFAULT_API_BASE_URL;
   }
@@ -2439,6 +2463,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnText = document.getElementById("wizardTestBtnText");
     const originalText = btnText ? btnText.textContent : "Test Connection";
 
+    // Cek API key kosong sebelum tes
+    const rawKey = (wizardApiKey?.value || "").trim();
+    if (!rawKey) {
+      wizardTestResult.classList.remove("hidden", "success");
+      wizardTestResult.classList.add("error");
+      wizardTestResult.textContent = "❌ API Key is required. Please enter your API key before testing.";
+      wizardConnectionPassed = false;
+      const btnNext2 = document.getElementById("btnWizardNext2");
+      if (btnNext2) btnNext2.disabled = true;
+      return;
+    }
+
     // Loading state
     wizardTestResult.classList.remove("hidden", "success", "error");
     wizardTestResult.textContent = "⏳ Testing connection to pesatrouter.com...";
@@ -2451,13 +2487,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         apiBaseUrl: wizardBaseUrl?.value,
         apiFormat: wizardApiFormat?.value,
         apiKey: wizardApiKey?.value,
-        modelName: getModelName()
+        modelName: (document.getElementById("wizardModelName")?.value || "").trim() || getModelName()
       });
       if (res.success) {
         wizardTestResult.classList.add("success");
         wizardTestResult.classList.remove("error", "hidden");
-        wizardTestResult.textContent = `✅ ${res.message}`;
+        let msg = `✅ ${res.message}`;
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 1) {
+          msg += `\n\nAvailable models: ${res.availableModels.slice(0, 10).join(", ")}${res.availableModels.length > 10 ? "..." : ""}`;
+        }
+        wizardTestResult.textContent = msg;
         wizardConnectionPassed = true;
+        // Auto-select first available model if present
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 0 && typeof setActiveModel === "function") {
+          try { setActiveModel(res.availableModels[0]); } catch (_) {}
+        }
         appendLog(`⚡ Wizard test connection success: model ${res.model}`);
       } else {
         wizardTestResult.classList.add("error");
@@ -2750,6 +2794,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     resultEl.classList.remove("hidden", "success", "error");
     resultEl.textContent = "⏳ Testing connection to pesatrouter.com...";
     if (btnEl) btnEl.disabled = true;
+
+    const rawKey = (cfg?.apiKey || "").trim();
+    if (!rawKey) {
+      resultEl.classList.add("error");
+      resultEl.classList.remove("success", "hidden");
+      resultEl.textContent = "❌ No API key entered. Enter an API key, or connect your Google account to use the Pesat backend.";
+      if (btnEl) btnEl.disabled = false;
+      return;
+    }
 
     try {
       const res = await PesatAIEngine.testConnection(cfg);

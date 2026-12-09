@@ -60,3 +60,9 @@ docs/
 pesat_ai_extension_redesign.html
 .mimosa/
 .kilo/
+# Image source files (kept locally, not pushed)
+**/icons/icon-source.svg
+**/icons/Logo_Pesat AI Agent.svg
+**/icons/logo-clean.svg
+**/icons/logo-256.png
+**/icons/logo-512.png

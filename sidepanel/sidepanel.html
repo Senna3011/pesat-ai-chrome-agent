@@ -32,23 +32,7 @@
     <header class="top-header">
       <div class="brand-cluster">
         <div class="mascot-badge">
-          <svg width="22" height="22" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Maskot Pesat AI">
-            <defs>
-              <linearGradient id="swiftWing" x1="8" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38BDF8" />
-                <stop offset="100%" stop-color="#2563EB" />
-              </linearGradient>
-              <linearGradient id="swiftVisor" x1="20" y1="24" x2="44" y2="36" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#34D399" />
-                <stop offset="100%" stop-color="#10B981" />
-              </linearGradient>
-            </defs>
-            <path d="M8 18L32 10L56 18L44 33L32 26L20 33L8 18Z" fill="url(#swiftWing)" />
-            <path d="M14 36L32 29L50 36L32 54L14 36Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2" />
-            <path d="M21 26L32 22L43 26L39 32L32 29L25 32L21 26Z" fill="url(#swiftVisor)" />
-            <polygon points="32,35 37,41 32,48 27,41" fill="#38BDF8" />
-            <circle cx="32" cy="41" r="2" fill="#FFFFFF" />
-          </svg>
+          <img src="../icons/icon48.png" width="32" height="32" alt="Pesat AI Logo" style="object-fit:cover; border-radius:9px;" />
         </div>
         <div class="brand-title">
           <h1 class="title">Pesat Agent</h1>
@@ -314,6 +298,15 @@
             </div>
           </div>
 
+          <!-- Model (optional, for providers without /v1/models) -->
+          <div class="config-field-group">
+            <label class="config-field-label" for="wizardModelName">Model (optional)</label>
+            <div class="config-input-wrapper">
+              <input type="text" id="wizardModelName" class="config-input" placeholder="e.g. gpt-4o, claude-3.5-sonnet" />
+            </div>
+            <p class="config-field-hint">Leave empty to auto-detect from /v1/models. Used as fallback if provider doesn't list models.</p>
+          </div>
+
           <div class="wizard-step-actions">
             <button type="button" class="btn btn-secondary-pill btn-wizard-next" id="btnWizardNext1">Continue to Test Connection</button>
           </div>
@@ -510,6 +503,12 @@
               </svg>
             </button>
           </div>
+        </div>
+
+        <!-- Backend quota status (free tier) -->
+        <div class="config-field-group" id="quotaStatusGroup" style="display:none;">
+          <label class="config-field-label">Daily Quota (Free Backend)</label>
+          <div id="quotaStatusText" class="config-field-hint">Loading...</div>
         </div>
 
         <div class="model-list-header">
@@ -824,24 +823,8 @@
       <!-- Welcome View (hero maskot + model segmented + starter cards) -->
       <section class="welcome-view" id="welcomeView">
         <div class="welcome-hero">
-          <div class="hero-mascot-circle" id="heroMascotClick" title="Pesat AI Mascot: Swift-01">
-            <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="swiftWingHero" x1="8" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#38BDF8" />
-                  <stop offset="100%" stop-color="#2563EB" />
-                </linearGradient>
-                <linearGradient id="swiftVisorHero" x1="20" y1="24" x2="44" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#34D399" />
-                  <stop offset="100%" stop-color="#10B981" />
-                </linearGradient>
-              </defs>
-              <path d="M8 18L32 10L56 18L44 33L32 26L20 33L8 18Z" fill="url(#swiftWingHero)" />
-              <path d="M14 36L32 29L50 36L32 54L14 36Z" fill="#0F172A" stroke="#38BDF8" stroke-width="2.2" />
-              <path d="M21 26L32 22L43 26L39 32L32 29L25 32L21 26Z" fill="url(#swiftVisorHero)" />
-              <polygon points="32,35 37,41 32,48 27,41" fill="#38BDF8" />
-              <circle cx="32" cy="41" r="2.2" fill="#FFFFFF" />
-            </svg>
+          <div class="hero-mascot-circle" id="heroMascotClick" title="Pesat AI Logo">
+            <img src="../icons/icon128.png" width="64" height="64" alt="Pesat AI Logo" style="object-fit:cover; border-radius:50%;" />
           </div>
           <h1 class="hero-title">Hi! How can I help?</h1>
           <p class="hero-subtitle">Ask anything, summarize the open web page, or automate your daily tasks.</p>

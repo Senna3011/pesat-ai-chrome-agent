@@ -60,7 +60,7 @@ test('401 di /models → pesan key tanpa menyentuh endpoint chat', async () => {
 
 test('404 di chat (endpoint salah) → panduan Base URL /v1', async () => {
   await withFetch(async (url) => {
-    if (url.endsWith('/models')) return new Response('OK', { status: 200 });
+    if (url.endsWith('/models')) return new Response('Not Found', { status: 404 });
     return new Response(JSON.stringify({ error: 'no route' }), { status: 404 });
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
@@ -72,7 +72,7 @@ test('404 di chat (endpoint salah) → panduan Base URL /v1', async () => {
 
 test('429 → pesan rate limit', async () => {
   await withFetch(async (url) => {
-    if (url.endsWith('/models')) return new Response('OK', { status: 200 });
+    if (url.endsWith('/models')) return new Response('Not Found', { status: 404 });
     return new Response('slow down', { status: 429 });
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
@@ -83,7 +83,7 @@ test('429 → pesan rate limit', async () => {
 
 test('500 → pesan server bermasalah', async () => {
   await withFetch(async (url) => {
-    if (url.endsWith('/models')) return new Response('OK', { status: 200 });
+    if (url.endsWith('/models')) return new Response('Not Found', { status: 404 });
     return new Response('oops', { status: 500 });
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
@@ -94,7 +94,7 @@ test('500 → pesan server bermasalah', async () => {
 
 test('400 → pesan model tidak tersedia', async () => {
   await withFetch(async (url) => {
-    if (url.endsWith('/models')) return new Response('OK', { status: 200 });
+    if (url.endsWith('/models')) return new Response('Not Found', { status: 404 });
     return new Response(JSON.stringify({ error: 'unknown model' }), { status: 400 });
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());

@@ -3,6 +3,7 @@ import { chat } from "./chat.mjs";
 import { HttpError, corsHeaders, json } from "./helpers.mjs";
 import { createDocument, deleteDocument, listDocuments, readDocument, reindexDocument, searchKnowledge } from "./knowledge.mjs";
 import { handleTelemetryLogs, handleTelemetryReports } from "./telemetry.mjs";
+import { checkQuota, incrementQuota, getQuotaStatus, CHAT_DAILY_LIMIT, RAG_DAILY_LIMIT } from "./quota.mjs";
 
 async function health(env) {
   const bindings = { d1: Boolean(env.DB), vectorize: Boolean(env.VECTORIZE), ai: Boolean(env.AI || (env.EMBEDDING_BASE_URL && env.EMBEDDING_API_KEY)) };
@@ -41,10 +42,25 @@ async function route(request, env) {
     if (!rate.success) throw new HttpError(429, "RATE_LIMITED");
   }
 
+  if (request.method === "POST" && url.pathname === "/api/knowledge/search") {
+    const quota = await checkQuota(env, session.userId, "rag");
+    if (!quota.allowed) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily RAG search limit reached (${RAG_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
+    const result = await searchKnowledge(request, env, session);
+    await incrementQuota(env, session.userId, "rag");
+    return result;
+  }
+  if (request.method === "POST" && url.pathname === "/api/chat") {
+    const quota = await checkQuota(env, session.userId, "chat");
+    if (!quota.allowed) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily chat limit reached (${CHAT_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
+    const result = await chat(request, env, session);
+    await incrementQuota(env, session.userId, "chat");
+    return result;
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/quota") return getQuotaStatus(env, session.userId);
+
   if (request.method === "POST" && url.pathname === "/api/knowledge/documents") return createDocument(request, env, session);
   if (request.method === "GET" && url.pathname === "/api/knowledge/documents") return listDocuments(url, env, session);
-  if (request.method === "POST" && url.pathname === "/api/knowledge/search") return searchKnowledge(request, env, session);
-  if (request.method === "POST" && url.pathname === "/api/chat") return chat(request, env, session);
 
   let match = url.pathname.match(/^\/api\/knowledge\/documents\/([^/]+)$/);
   if (match && request.method === "GET") return readDocument(env, session, decodeURIComponent(match[1]), url);

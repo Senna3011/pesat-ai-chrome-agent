@@ -2,7 +2,7 @@ const sharp = require('sharp');
 const fs = require('fs');
 
 async function generateIcons() {
-  const svgBuffer = fs.readFileSync('icon-source.svg');
+  const svgBuffer = fs.readFileSync('icons/logo-clean.svg');
   
   await sharp(svgBuffer)
     .resize(128, 128)

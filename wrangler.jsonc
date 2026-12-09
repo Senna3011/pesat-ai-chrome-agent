@@ -25,6 +25,7 @@
     "CHAT_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "MAX_CHAT_TOKENS": "4096",
     "ALLOWED_ORIGINS": "chrome-extension://*,chrome-extension://nphfclhbmjglomdjhokggfemfahifadp",
-    "ALLOWED_EXTENSION_ID": "nphfclhbmjglomdjhokggfemfahifadp"
+    "ALLOWED_EXTENSION_ID": "nphfclhbmjglomdjhokggfemfahifadp",
+    "GOOGLE_OAUTH_CLIENT_IDS": "472945295505-82icr3tp6n182luq6ngqas6ahe6b4ktc.apps.googleusercontent.com"
   }
 }

@@ -45,6 +45,15 @@
     const raw = String(bodySnippet || "").trim();
     if (!raw) return "";
     if (/^<!doctype|^<html|^<\?xml|^<head|^<body|^<div|^<span|^<title/i.test(raw) || /<html[\s>]/i.test(raw)) return "";
+    // Coba ekstrak pesan manusiawi dari JSON error, bukan raw JSON
+    try {
+      const parsed = JSON.parse(raw);
+      const msg = parsed?.error?.message || parsed?.message || parsed?.error || "";
+      if (msg && typeof msg === "string") return msg.replace(/\s+/g, " ").slice(0, 180);
+      if (msg && typeof msg === "object") return (msg.message || "").replace(/\s+/g, " ").slice(0, 180);
+    } catch (_) {}
+    // Jika bukan JSON yang bisa diparse, jangan tampilkan raw JSON mentah
+    if (raw.startsWith("{") || raw.startsWith("[")) return "";
     return raw.replace(/\s+/g, " ").slice(0, 180);
   }
 
@@ -71,9 +80,9 @@
   const canonicalBackendUrl = () => String(globalThis.PESAT_CONFIG?.CANONICAL_BACKEND_URL || DEFAULT_CF_WORKER).replace(/\/+$/, "");
 
   async function getBackendSessionToken() {
-    if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) throw new Error("Backend session tidak tersedia.");
+    if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) throw new Error("Backend session is not available.");
     const response = await chrome.runtime.sendMessage({ action: "BACKEND_SESSION", backendBaseUrl: canonicalBackendUrl() });
-    if (!response?.success || !response.token) throw new Error(response?.error || "Hubungkan akun Google untuk memakai backend Pesat.");
+    if (!response?.success || !response.token) throw new Error(response?.error || "No API key provided. Enter an API key, or connect your Google account to use the Pesat backend.");
     return response.token;
   }
 
@@ -176,14 +185,49 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
 
           // Probe 1 (murah, tanpa token): GET /models — memisahkan "key salah" (401/403)
           // dari "server tidak terjangkau" sebelum memakan biaya ping chat.
-          // 404/405 (gateway tanpa endpoint /models) → lanjut ke ping chat.
-          const probe = await fetchWithTimeout(resolveModelsEndpoint(cfg.apiBaseUrl), {
+          // Jika /models berhasil (200), anggap API key valid dan ambil daftar model.
+          const modelsEndpoint = resolveModelsEndpoint(cfg.apiBaseUrl);
+          const probe = await fetchWithTimeout(modelsEndpoint, {
             method: "GET",
             headers: { "Authorization": `Bearer ${apiKey}` }
           }, timeoutMs);
+
           if (probe.status === 401 || probe.status === 403) {
             const probeBody = await probe.text().catch(() => "");
             throw Object.assign(new Error(describeHttpError(probe.status, host, model, probeBody.substring(0, 180))), { httpStatus: probe.status });
+          }
+
+          // Jika /models berhasil (200), anggap key valid dan ambil daftar model
+          if (probe.ok) {
+            let availableModels = [];
+            try {
+              const data = await probe.json();
+              const list = Array.isArray(data?.data) ? data.data : (Array.isArray(data?.models) ? data.models : []);
+              availableModels = list.map(m => (typeof m === "string" ? m : (m?.id || m?.name || ""))).filter(Boolean);
+            } catch (_) {}
+            const selectedModel = availableModels.length > 0 ? availableModels[0] : model;
+            return {
+              success: true,
+              model: selectedModel,
+              availableModels: availableModels,
+              message: availableModels.length > 0
+                ? `Connection verified. ${availableModels.length} model(s) available. Using: ${selectedModel}`
+                : "Connection verified. API key is valid."
+            };
+          }
+
+          // 404/405 (gateway tanpa endpoint /models) → lanjut ke ping chat dengan model yang dipilih user
+          if (probe.status !== 404 && probe.status !== 405) {
+            const probeBody = await probe.text().catch(() => "");
+            throw Object.assign(new Error(describeHttpError(probe.status, host, model, probeBody.substring(0, 180))), { httpStatus: probe.status });
+          }
+
+          // Jika provider tidak mendukung /v1/models dan user tidak memasukkan model, minta user input model
+          if (!(cfg.modelName || "").trim() && model === "pesat-flash") {
+            return {
+              success: false,
+              error: "This provider does not list models via /v1/models. Please enter a model name in the Model field and test again."
+            };
           }
 
           // Probe 2: ping chat 5 token — memverifikasi model benar-benar bisa dipakai end-to-end.
@@ -209,7 +253,8 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
           return {
             success: true,
             model: model,
-            message: "PesatRouter connection active & verified"
+            availableModels: [model],
+            message: "Connection verified. Model is available."
           };
         } else {
           const backendToken = await getBackendSessionToken();
@@ -226,6 +271,7 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
           return {
             success: true,
             model: "pesat-flash (Free Tier / Cloudflare)",
+            availableModels: ["pesat-flash"],
             message: "Cloudflare Worker connection ready to use"
           };
         }
