@@ -87,6 +87,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Onboarding Wizard Elements (BYOK First-Run)
   const onboardingModal = document.getElementById("onboardingModal");
   const wizardBaseUrl = document.getElementById("wizardBaseUrl");
+  const wizardProvider = document.getElementById("wizardProvider");
   const wizardApiFormat = document.getElementById("wizardApiFormat");
   const wizardApiKey = document.getElementById("wizardApiKey");
   const wizardSessionOnly = document.getElementById("wizardSessionOnly");
@@ -8895,6 +8896,31 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   if (btnWizardMore) {
     btnWizardMore.addEventListener("click", () => {
       settingsPanel?.classList.toggle("hidden");
+    });
+  }
+  if (wizardProvider) {
+    const PROVIDER_URLS = {
+      pesatrouter: "https://api.pesatrouter.com/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+      google: "https://generativelanguage.googleapis.com/v1beta/openai",
+      custom: ""
+    };
+    wizardProvider.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val !== "custom" && PROVIDER_URLS[val]) {
+        if (wizardBaseUrl) wizardBaseUrl.value = PROVIDER_URLS[val];
+      }
+    });
+  }
+  // Auto-detect provider from API key prefix
+  if (wizardApiKey) {
+    wizardApiKey.addEventListener("input", (e) => {
+      const key = (e.target.value || "").trim();
+      if (!wizardProvider) return;
+      if (key.startsWith("sk-ant-")) { wizardProvider.value = "custom"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.anthropic.com/v1"; }
+      else if (key.startsWith("sk-")) { wizardProvider.value = "openai"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.openai.com/v1"; }
+      else if (key.startsWith("AIza")) { wizardProvider.value = "google"; if (wizardBaseUrl) wizardBaseUrl.value = "https://generativelanguage.googleapis.com/v1beta/openai"; }
     });
   }
   if (wizardProviderToggle) {
