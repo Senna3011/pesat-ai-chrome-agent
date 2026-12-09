@@ -2391,7 +2391,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function checkOnboarding() {
     if (!isConfigured() && onboardingModal) {
+      // Close any other open modals/panels first
+      const settingsPanel = document.getElementById("settingsPanel");
+      if (settingsPanel) settingsPanel.classList.add("hidden");
+      const menuDrawer = document.getElementById("menuDrawer");
+      if (menuDrawer) menuDrawer.setAttribute("hidden", "");
+      document.body.classList.add("wizard-active");
       onboardingModal.classList.remove("hidden");
+      onboardingModal.style.display = "flex";
+      onboardingModal.style.pointerEvents = "";
       showWizardStep(1);
     }
   }
@@ -2530,12 +2538,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function completeWizardSetup() {
     const rawKey = (wizardApiKey?.value || "").trim();
-    if (!rawKey) {
-      await showAlert("API Key is required to use Pesat Agent. Get an API key at pesatrouter.com.");
-      wizardApiKey?.focus();
-      showWizardStep(1);
-      return;
-    }
+    // Empty key is allowed: falls back to Built-in AI (no key required).
     if (!wizardConnectionPassed) {
       await showAlert("Please test connection first before saving.");
       showWizardStep(2);
@@ -2579,7 +2582,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     await loadSettings();
-    if (onboardingModal) onboardingModal.classList.add("hidden");
+    document.body.classList.remove("wizard-active");
+    if (onboardingModal) {
+      onboardingModal.classList.add("hidden");
+      onboardingModal.style.display = "none";
+      onboardingModal.style.pointerEvents = "none";
+    }
     wizardConnectionPassed = false;
     showWizardStep(1);
     appendLog("🎉 PesatRouter API key successfully configured.");
@@ -2861,7 +2869,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnWizardClose2 = document.getElementById("btnWizardClose2");
   if (btnWizardClose2) {
     btnWizardClose2.addEventListener("click", () => {
+      document.body.classList.remove("wizard-active");
       onboardingModal?.classList.add("hidden");
+      if (onboardingModal) { onboardingModal.style.display = "none"; onboardingModal.style.pointerEvents = "none"; }
       wizardConnectionPassed = false;
       showWizardStep(1);
     });
@@ -2870,7 +2880,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnWizardClose3 = document.getElementById("btnWizardClose3");
   if (btnWizardClose3) {
     btnWizardClose3.addEventListener("click", () => {
+      document.body.classList.remove("wizard-active");
       onboardingModal?.classList.add("hidden");
+      if (onboardingModal) { onboardingModal.style.display = "none"; onboardingModal.style.pointerEvents = "none"; }
       wizardConnectionPassed = false;
       showWizardStep(1);
     });
@@ -8882,6 +8894,7 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
 
   // ── Onboarding Wizard Extra Controls ──
   function closeOnboardingModal() {
+    document.body.classList.remove("wizard-active");
     if (onboardingModal) {
       onboardingModal.classList.add("hidden");
       onboardingModal.style.display = "none";
@@ -8925,37 +8938,11 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
       }
     });
   }
-  // Auto-detect provider from API key prefix
   if (wizardApiKey) {
     wizardApiKey.addEventListener("input", (e) => {
       const key = (e.target.value || "").trim();
       if (!wizardProvider) return;
       if (key.startsWith("sk-ant-")) { wizardProvider.value = "custom"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.anthropic.com/v1"; }
-      else if (key.startsWith("sk-")) { wizardProvider.value = "openai"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.openai.com/v1"; }
-      else if (key.startsWith("AIza")) { wizardProvider.value = "google"; if (wizardBaseUrl) wizardBaseUrl.value = "https://generativelanguage.googleapis.com/v1beta/openai"; }
-    });
-  }
-  if (wizardProvider) {
-    const PROVIDER_URLS = {
-      pesatrouter: "https://api.pesatrouter.com/v1",
-      openrouter: "https://openrouter.ai/api/v1",
-      openai: "https://api.openai.com/v1",
-      google: "https://generativelanguage.googleapis.com/v1beta/openai",
-      custom: ""
-    };
-    wizardProvider.addEventListener("change", (e) => {
-      const val = e.target.value;
-      if (val !== "custom" && PROVIDER_URLS[val]) {
-        if (wizardBaseUrl) wizardBaseUrl.value = PROVIDER_URLS[val];
-      }
-    });
-  }
-  if (wizardApiKey) {
-    wizardApiKey.addEventListener("input", (e) => {
-      const key = (e.target.value || "").trim();
-      if (!wizardProvider) return;
-      if (key.startsWith("sk-ant-")) { wizardProvider.value = "custom"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.anthropic.com/v1"; }
-      else if (key.startsWith("sk-")) { wizardProvider.value = "openai"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.openai.com/v1"; }
       else if (key.startsWith("AIza")) { wizardProvider.value = "google"; if (wizardBaseUrl) wizardBaseUrl.value = "https://generativelanguage.googleapis.com/v1beta/openai"; }
     });
   }
@@ -9183,8 +9170,9 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   if (btnOpenWizardFromDrawer) {
     btnOpenWizardFromDrawer.addEventListener("click", () => {
       closeDrawer();
+      document.body.classList.add("wizard-active");
       const om = document.getElementById("onboardingModal");
-      if (om) om.classList.remove("hidden");
+      if (om) { om.classList.remove("hidden"); om.style.display = "flex"; om.style.pointerEvents = ""; }
     });
   }
   if (btnOpenGoogleFromDrawer) {

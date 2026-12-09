@@ -1967,9 +1967,8 @@ textarea::placeholder {
 	   MODAL OVERLAYS & ONBOARDING / BYOK WIZARD
 	   ========================================================================== */
 	.modal-overlay {
-	  position: absolute;
-	  top: 0;
-	  left: 0;
+	  position: fixed;
+	  inset: 0;
 	  width: 100%;
 	  height: 100%;
 	  background: rgba(10, 10, 20, 0.88);
@@ -1985,6 +1984,23 @@ textarea::placeholder {
 
 		.modal-overlay.hidden {
 		  display: none !important;
+		}
+
+		/* Wizard active: hide all chat UI, wizard takes full screen */
+		body.wizard-active .app-shell > *:not(#onboardingModal) {
+		  display: none !important;
+		}
+		body.wizard-active #onboardingModal {
+		  position: fixed !important;
+		  inset: 0 !important;
+		  width: 100% !important;
+		  height: 100% !important;
+		  display: flex !important;
+		  align-items: center !important;
+		  justify-content: center !important;
+		  z-index: 9999 !important;
+		  background: var(--bg-canvas) !important;
+		  backdrop-filter: none !important;
 		}
 
 			.confirm-modal-box {
