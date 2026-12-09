@@ -5525,8 +5525,10 @@ button.destructive:focus-visible,
    ONBOARDING WIZARD - 3 STEP GUIDED SETUP
    ========================================================================== */
 .wizard-card {
-  max-width: 480px;
-  width: 100%;
+  width: calc(100% - 24px);
+  max-width: 380px;
+  margin: auto;
+  box-sizing: border-box;
   max-height: 90vh;
   overflow-y: auto;
 }

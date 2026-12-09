@@ -8881,18 +8881,30 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   }
 
   // ── Onboarding Wizard Extra Controls ──
-  if (btnWizardClose && onboardingModal) {
-    btnWizardClose.addEventListener("click", () => {
+  function closeOnboardingModal() {
+    if (onboardingModal) {
       onboardingModal.classList.add("hidden");
-    });
+      onboardingModal.style.display = "none";
+      onboardingModal.style.pointerEvents = "none";
+    }
+    const chatArea = document.getElementById("chatArea");
+    if (chatArea) chatArea.style.display = "";
+    const welcomeView = document.getElementById("welcomeView");
+    if (welcomeView) welcomeView.style.display = "";
+  }
+  if (btnWizardClose && onboardingModal) {
+    btnWizardClose.addEventListener("click", closeOnboardingModal);
   }
   if (onboardingModal) {
     onboardingModal.addEventListener("click", (e) => {
-      if (e.target === onboardingModal) {
-        onboardingModal.classList.add("hidden");
-      }
+      if (e.target === onboardingModal) closeOnboardingModal();
     });
   }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && onboardingModal && !onboardingModal.classList.contains("hidden")) {
+      closeOnboardingModal();
+    }
+  });
   if (btnWizardMore) {
     btnWizardMore.addEventListener("click", () => {
       settingsPanel?.classList.toggle("hidden");
@@ -8914,6 +8926,30 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
     });
   }
   // Auto-detect provider from API key prefix
+  if (wizardApiKey) {
+    wizardApiKey.addEventListener("input", (e) => {
+      const key = (e.target.value || "").trim();
+      if (!wizardProvider) return;
+      if (key.startsWith("sk-ant-")) { wizardProvider.value = "custom"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.anthropic.com/v1"; }
+      else if (key.startsWith("sk-")) { wizardProvider.value = "openai"; if (wizardBaseUrl) wizardBaseUrl.value = "https://api.openai.com/v1"; }
+      else if (key.startsWith("AIza")) { wizardProvider.value = "google"; if (wizardBaseUrl) wizardBaseUrl.value = "https://generativelanguage.googleapis.com/v1beta/openai"; }
+    });
+  }
+  if (wizardProvider) {
+    const PROVIDER_URLS = {
+      pesatrouter: "https://api.pesatrouter.com/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+      google: "https://generativelanguage.googleapis.com/v1beta/openai",
+      custom: ""
+    };
+    wizardProvider.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val !== "custom" && PROVIDER_URLS[val]) {
+        if (wizardBaseUrl) wizardBaseUrl.value = PROVIDER_URLS[val];
+      }
+    });
+  }
   if (wizardApiKey) {
     wizardApiKey.addEventListener("input", (e) => {
       const key = (e.target.value || "").trim();

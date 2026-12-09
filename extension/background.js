@@ -1299,9 +1299,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === "loading") {
     if (!activeAgentTabs.has(Number(tabId))) {
       actionHistoryPerTab.delete(tabId);
-      chrome.tabs.sendMessage(tabId, { type: "CLEAR_MARKERS" }, () => {
-        if (chrome.runtime.lastError) {}
-      });
+      try { chrome.tabs.sendMessage(tabId, { type: "CLEAR_MARKERS" }, () => { if (chrome.runtime.lastError) {} }); } catch (_) {}
     }
   }
   if (changeInfo.status === "complete" && activeAgentTabs.has(Number(tabId))) {
