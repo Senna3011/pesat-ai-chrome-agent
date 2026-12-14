@@ -928,50 +928,10 @@
             </button>
             <div class="composer-model-dropdown hidden" id="composerModelDropdown">
               <div class="model-dropdown-header">Select AI Model</div>
-              <div class="model-dropdown-list" id="modelDropdownList">
-                <button type="button" class="model-option-btn active" data-model="pesat-flash">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">Pesat Flash</span>
-                    <span class="model-opt-desc">Fast & Efficient (1M)</span>
-                  </div>
-                  <span class="model-opt-badge flash">Fast</span>
-                </button>
-                <button type="button" class="model-option-btn" data-model="pesat-pro">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">Pesat Pro</span>
-                    <span class="model-opt-desc">Deep Reasoning (128K)</span>
-                  </div>
-                  <span class="model-opt-badge pro">Smart</span>
-                </button>
-                <button type="button" class="model-option-btn" data-model="gpt-4o">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">GPT-4o</span>
-                    <span class="model-opt-desc">OpenAI Flagship</span>
-                  </div>
-                  <span class="model-opt-badge">BYOK</span>
-                </button>
-                <button type="button" class="model-option-btn" data-model="gemini-2.5-flash">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">Gemini 2.5 Flash</span>
-                    <span class="model-opt-desc">Google Multi-modal</span>
-                  </div>
-                  <span class="model-opt-badge">BYOK</span>
-                </button>
-                <button type="button" class="model-option-btn" data-model="claude-3-5-sonnet">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">Claude 3.5 Sonnet</span>
-                    <span class="model-opt-desc">Anthropic Frontier</span>
-                  </div>
-                  <span class="model-opt-badge">BYOK</span>
-                </button>
-                <button type="button" class="model-option-btn" data-model="deepseek-chat">
-                  <div class="model-opt-info">
-                    <span class="model-opt-name">DeepSeek V3</span>
-                    <span class="model-opt-desc">High Reasoning</span>
-                  </div>
-                  <span class="model-opt-badge">BYOK</span>
-                </button>
+              <div class="model-dropdown-search-row hidden" id="modelDropdownSearchRow">
+                <input type="text" id="modelDropdownSearch" class="model-dropdown-search" placeholder="Search models..." autocomplete="off" />
               </div>
+              <div class="model-dropdown-list" id="modelDropdownList"></div>
               <div class="model-dropdown-footer">
 <button type="button" id="btnOpenSettingsFromPill" class="link-btn">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="drawer-btn-icon">

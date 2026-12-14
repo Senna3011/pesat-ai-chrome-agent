@@ -2202,6 +2202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderAllModelLists() {
     renderModelItems(wizardModelItemsList, true);
     renderModelItems(settingsModelItemsList, false);
+    if (typeof renderComposerModelDropdown === "function") renderComposerModelDropdown();
   }
 
   async function handleAddModel() {
@@ -2507,9 +2508,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         wizardTestResult.textContent = msg;
         wizardConnectionPassed = true;
-        // Auto-select first available model if present
-        if (Array.isArray(res.availableModels) && res.availableModels.length > 0 && typeof setActiveModel === "function") {
-          try { setActiveModel(res.availableModels[0]); } catch (_) {}
+        // Import provider models into the shared list + auto-select the first one
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 0) {
+          try {
+            await mergeAvailableModels(res.availableModels);
+            setActiveModel(res.availableModels[0]);
+          } catch (_) {}
         }
         appendLog(`⚡ Wizard test connection success: model ${res.model}`);
       } else {
@@ -2819,6 +2823,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         resultEl.classList.add("success");
         resultEl.textContent = `✅ ${res.message} (Model: ${res.model})`;
         appendLog(`⚡ Test Connection success: model ${res.model}`);
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 0) {
+          try { await mergeAvailableModels(res.availableModels); } catch (_) {}
+        }
       } else {
         resultEl.classList.add("error");
         resultEl.textContent = `❌ ${res.error}`;
@@ -8732,6 +8739,98 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
     });
   }
 
+  function getModelBadge(m) {
+    if (m && m.badge) return { text: m.badge, cls: m.badge === "Fast" ? "flash" : (m.badge === "Smart" ? "pro" : "") };
+    const id = String((m && m.id) || "").toLowerCase();
+    if (id === "pesat-flash") return { text: "Fast", cls: "flash" };
+    if (id === "pesat-pro") return { text: "Smart", cls: "pro" };
+    if (id.startsWith("pesat-")) return { text: "Fast", cls: "flash" };
+    if (id.startsWith("gpt-") || id.startsWith("gemini") || id.startsWith("claude") || id.startsWith("deepseek") || id.startsWith("o1") || id.startsWith("o3")) return { text: "BYOK", cls: "" };
+    return { text: "Custom", cls: "" };
+  }
+
+  function setActiveModel(modelId, opts) {
+    opts = opts || {};
+    if (!modelId) return;
+    activeModelId = modelId;
+    if (typeof storedSettings !== "undefined" && storedSettings) storedSettings.modelName = modelId;
+    if (composerModelName) composerModelName.textContent = modelId;
+    if (typeof modelNameInput !== "undefined" && modelNameInput) modelNameInput.value = modelId;
+    renderComposerModelDropdown();
+    if (typeof updateTokenTrackerUI === "function") updateTokenTrackerUI();
+    if (!opts.skipPersist) {
+      try { chrome.storage.local.set({ modelName: modelId }); } catch (_) {}
+    }
+  }
+
+  async function mergeAvailableModels(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return 0;
+    const existing = new Set(modelsList.map(m => String((m && m.id) || "").toLowerCase()));
+    let added = 0;
+    for (const raw of ids) {
+      const id = String(raw || "").trim();
+      if (!id || existing.has(id.toLowerCase())) continue;
+      modelsList.push({ id: id, name: id, context: "1M", enabled: true, provider: "custom", badge: "Custom" });
+      existing.add(id.toLowerCase());
+      added++;
+    }
+    if (added > 0) {
+      try { await chrome.storage.local.set({ pesat_models: modelsList }); } catch (_) {}
+      renderAllModelLists();
+      appendLog(`Imported ${added} model(s) from provider into model list.`);
+    }
+    return added;
+  }
+
+  function renderComposerModelDropdown(filterText) {
+    const listEl = document.getElementById("modelDropdownList");
+    if (!listEl) return;
+    const searchEl = document.getElementById("modelDropdownSearch");
+    const searchRow = document.getElementById("modelDropdownSearchRow");
+    if (typeof filterText !== "string") filterText = searchEl ? (searchEl.value || "") : "";
+    const enabled = modelsList.filter(m => m && m.enabled !== false && m.id);
+    if (searchRow) searchRow.classList.toggle("hidden", enabled.length <= 10);
+    const q = filterText.trim().toLowerCase();
+    const filtered = q
+      ? enabled.filter(m => String(m.id).toLowerCase().includes(q) || String(m.name || "").toLowerCase().includes(q))
+      : enabled.slice();
+    filtered.sort((a, b) => {
+      const aActive = a.id === activeModelId ? 0 : 1;
+      const bActive = b.id === activeModelId ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      return String(a.name || a.id).localeCompare(String(b.name || b.id));
+    });
+    listEl.innerHTML = "";
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "model-dropdown-empty";
+      empty.textContent = q ? "No models match your search." : "No models available. Add one in Provider & API Settings.";
+      listEl.appendChild(empty);
+      return;
+    }
+    for (const m of filtered) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "model-option-btn" + (m.id === activeModelId ? " active" : "");
+      btn.setAttribute("data-model", m.id);
+      const badge = getModelBadge(m);
+      const info = document.createElement("div");
+      info.className = "model-opt-info";
+      const title = document.createElement("div");
+      title.className = "model-opt-name";
+      title.textContent = (m.id === activeModelId ? "✓ " : "") + (m.name || m.id);
+      const desc = document.createElement("div");
+      desc.className = "model-opt-desc";
+      desc.textContent = m.context ? (m.context + " context") : "Custom model";
+      info.append(title, desc);
+      const badgeEl = document.createElement("span");
+      badgeEl.className = "model-opt-badge" + (badge.cls ? " " + badge.cls : "");
+      badgeEl.textContent = badge.text;
+      btn.append(info, badgeEl);
+      listEl.appendChild(btn);
+    }
+  }
+
   const composerModelDropdown = document.getElementById("composerModelDropdown");
   const modelDropdownList = document.getElementById("modelDropdownList");
   const btnOpenSettingsFromPill = document.getElementById("btnOpenSettingsFromPill");
@@ -8739,7 +8838,38 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   if (btnComposerModel && composerModelDropdown) {
     btnComposerModel.addEventListener("click", (e) => {
       e.stopPropagation();
+      renderComposerModelDropdown();
       composerModelDropdown.classList.toggle("hidden");
+    });
+  }
+
+  const modelDropdownSearchEl = document.getElementById("modelDropdownSearch");
+  if (modelDropdownSearchEl) {
+    modelDropdownSearchEl.addEventListener("input", (e) => {
+      e.stopPropagation();
+      renderComposerModelDropdown(e.target.value);
+    });
+    modelDropdownSearchEl.addEventListener("click", (e) => e.stopPropagation());
+  }
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "local") return;
+      let dirty = false;
+      if (changes.pesat_models && Array.isArray(changes.pesat_models.newValue) && changes.pesat_models.newValue.length > 0) {
+        modelsList = changes.pesat_models.newValue;
+        dirty = true;
+      }
+      if (changes.modelName && changes.modelName.newValue) {
+        activeModelId = changes.modelName.newValue;
+        if (typeof storedSettings !== "undefined" && storedSettings) storedSettings.modelName = activeModelId;
+        if (composerModelName) composerModelName.textContent = activeModelId;
+        dirty = true;
+      }
+      if (dirty) {
+        renderComposerModelDropdown();
+        renderAllModelLists();
+      }
     });
   }
 
@@ -8758,17 +8888,14 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
       if (!optBtn) return;
       const modelId = optBtn.getAttribute("data-model");
       if (modelId) {
-        activeModelId = modelId;
-        if (typeof storedSettings !== "undefined" && storedSettings) storedSettings.modelName = modelId;
-        if (composerModelName) composerModelName.textContent = modelId;
-        if (typeof modelNameInput !== "undefined" && modelNameInput) modelNameInput.value = modelId;
-        modelDropdownList.querySelectorAll(".model-option-btn").forEach(b => b.classList.remove("active"));
-        optBtn.classList.add("active");
+        if (!modelsList.some(m => m.id === modelId)) {
+          modelsList.push({ id: modelId, name: modelId, context: "1M", enabled: true, provider: "custom", badge: "Custom" });
+          try { await chrome.storage.local.set({ pesat_models: modelsList }); } catch (_) {}
+        }
+        setActiveModel(modelId);
         if (composerModelDropdown) composerModelDropdown.classList.add("hidden");
         appendLog(`AI model switched to: ${modelId}`);
-        try {
-          await chrome.storage.local.set({ modelName: modelId });
-        } catch (_) {}
+        renderAllModelLists();
         // Perbarui tampilan context window agar sesuai model yang baru dipilih.
         if (typeof updateTokenTrackerUI === "function") updateTokenTrackerUI();
       }
@@ -9252,6 +9379,7 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   attachSuggestionListeners();
   initQuickChipsSlider();
   checkOnboarding();
+  renderComposerModelDropdown();
   await checkPendingPrompt();
   appendLog("Sesi ekstensi v5.2 (Direct PesatRouter BYOK) diaktifkan.", "INFO", { timestamp: Date.now() }, "SESSION_OPEN");
 
