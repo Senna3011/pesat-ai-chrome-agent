@@ -61,6 +61,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnCancelSettings = document.getElementById("btnCancelSettings");
   const btnSaveSettings = document.getElementById("btnSaveSettings");
   const apiUrlInput = document.getElementById("apiUrlInput");
+  const settingsProviderSelect = document.getElementById("settingsProviderSelect");
   const apiFormatSelect = document.getElementById("apiFormatSelect");
   const apiKeyInput = document.getElementById("apiKeyInput");
   const modelNameInput = document.getElementById("modelNameInput");
@@ -9060,8 +9061,27 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
     };
     wizardProvider.addEventListener("change", (e) => {
       const val = e.target.value;
-      if (val !== "custom" && PROVIDER_URLS[val]) {
+      if (val === "custom") {
+        if (wizardBaseUrl) wizardBaseUrl.value = "";
+      } else if (PROVIDER_URLS[val]) {
         if (wizardBaseUrl) wizardBaseUrl.value = PROVIDER_URLS[val];
+      }
+    });
+  }
+  if (settingsProviderSelect) {
+    const SETTINGS_PROVIDER_URLS = {
+      pesatrouter: "https://api.pesatrouter.com/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+      google: "https://generativelanguage.googleapis.com/v1beta/openai",
+      custom: ""
+    };
+    settingsProviderSelect.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val === "custom") {
+        if (apiUrlInput) apiUrlInput.value = "";
+      } else if (SETTINGS_PROVIDER_URLS[val]) {
+        if (apiUrlInput) apiUrlInput.value = SETTINGS_PROVIDER_URLS[val];
       }
     });
   }
