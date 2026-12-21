@@ -5417,6 +5417,9 @@ button.destructive:focus-visible,
 .google-guide-box {
   margin-top: 10px;
 }
+.google-guide-box.hidden {
+  display: none;
+}
 .link-external {
   color: var(--brand-primary);
   text-decoration: underline;

@@ -3133,28 +3133,29 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
 
+        appendLog("Opening Google sign-in window... please do not close it until finished.");
         const res = await sendToBackground({
           action: "GOOGLE_CONNECT",
           clientId: customId || undefined
-        });
+        }, 300000);
         if (res && res.success) {
           appendLog(`✅ ${res.message || "Google connected successfully."}`);
-          showGoogleAlert("success", `✅ ${res.message || "Akun Google berhasil dihubungkan!"}`);
+          showGoogleAlert("success", `✅ ${res.message || "Google account connected!"}`);
         } else {
           appendLog(`⚠️ Google: ${res?.error || "failed"}`, "WARN");
-          const errText = res?.error || "Operasi Google gagal.";
-          if (errText.includes("belum terpasang") || errText.includes("belum diisi")) {
+          const errText = res?.error || "Google operation failed.";
+          if (errText.toLowerCase().includes("not set") || errText.toLowerCase().includes("not installed")) {
             const detailsEl = document.querySelector(".advanced-google-details");
             if (detailsEl) detailsEl.open = true;
-            showGoogleAlert("info", "💡 <strong>Otomatisasi Tab Sudah Aktif (Tanpa Login):</strong><br>Anda dapat langsung meminta AI Agent membuka dan mengedit Google Sheets atau Docs Anda di tab browser Chrome tanpa login akun di sini.<br><br><small class='text-secondary'>Jika Anda ingin menghubungkan API latar belakang, masukkan Client ID pada menu Pengaturan Client ID di bawah.</small>");
+            showGoogleAlert("info", "💡 <strong>Tab automation is active (no login needed):</strong><br>You can ask the AI Agent to open and edit Google Sheets or Docs directly in your Chrome browser tab without signing in here.<br><br><small class='text-secondary'>If you want to connect the background API, enter a Client ID in the Client ID settings below.</small>");
           } else {
             showGoogleAlert("error", `❌ ${errText}`);
           }
         }
       }
     } catch (err) {
-      appendLog(`Error koneksi Google: ${err.message}`, "ERROR");
-      showGoogleAlert("error", `❌ Gagal menghubungi layanan Google: ${err.message}`);
+      appendLog(`Google connection error: ${err.message}`, "ERROR");
+      showGoogleAlert("error", `❌ Failed to contact Google service: ${err.message}`);
     } finally {
       btnGoogleConnect.disabled = false;
       await refreshGoogleStatus();
@@ -3256,7 +3257,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const timer = setTimeout(() => {
         if (!resolved) {
           resolved = true;
-          resolve({ success: false, error: "Waktu habis di background" });
+          resolve({ success: false, error: "Timed out waiting for background response" });
         }
       }, timeoutMs);
 

@@ -845,7 +845,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (!clientId) {
           sendResponse({
             success: false,
-            error: "Google Client ID belum diisi. Masukkan Google Client ID di menu Pengaturan Lanjut jika ingin menggunakan API Latar Belakang."
+            error: "Google Client ID is not set. Enter your Google Client ID in Advanced Settings if you want to use the Background API."
           });
           return;
         }
@@ -882,7 +882,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         chrome.identity.launchWebAuthFlow({ url: authUrl.toString(), interactive: true }, async (responseUrl) => {
           if (chrome.runtime.lastError || !responseUrl) {
-            sendResponse({ success: false, error: chrome.runtime.lastError?.message || "Autentikasi Google dibatalkan." });
+            sendResponse({ success: false, error: chrome.runtime.lastError?.message || "Google authentication was canceled." });
             return;
           }
           try {
@@ -897,7 +897,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             });
             const tokenData = await tokenRes.json().catch(() => ({}));
             const token = tokenData.access_token;
-            if (!tokenRes.ok || !token) throw new Error(tokenData.error_description || tokenData.error || "Gagal menukar authorization code Google.");
+            if (!tokenRes.ok || !token) {
+              const msg = tokenData.error_description || tokenData.error || "Failed to exchange Google authorization code.";
+              const lower = String(msg).toLowerCase();
+              if (lower.includes("secret") || tokenData.error === "invalid_client" || tokenData.error === "unauthorized_client") {
+                throw new Error(`${msg} (Hint: this OAuth client is confidential, e.g. Web application. It requires a client_secret that must stay server-side; this extension uses PKCE and needs a public "Chrome extension" client with the redirect URI, or route the code exchange through the backend.)`);
+              }
+              throw new Error(msg);
+            }
             const storageArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : chrome.storage.local;
             await storageArea.set({ googleAuthToken: token });
             try {
@@ -907,7 +914,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 if (userData.email) await storageArea.set({ googleUserEmail: userData.email });
               }
             } catch (_) {}
-            sendResponse({ success: true, message: "Berhasil terhubung ke Google Workspace!" });
+            sendResponse({ success: true, message: "Successfully connected to Google Workspace!" });
           } catch (e) {
             sendResponse({ success: false, error: e.message });
           }
