@@ -255,7 +255,6 @@ test('advanced settings are hidden/collapsed by default in settings panel', () =
   const settingsGroups = [
     { id: 'basic-api', label: 'Provider & API Settings', advanced: false, visibleByDefault: true },
     { id: 'google-workspace', label: 'Google Workspace Integration', advanced: false, visibleByDefault: true },
-    { id: 'client-id', label: 'Client ID Settings (For Developers / Pro)', advanced: true, visibleByDefault: false },
     { id: 'telemetry', label: 'Share Anonymous Usage Data', advanced: true, visibleByDefault: false },
     { id: 'auto-paste', label: 'Auto-Paste to Google Docs', advanced: true, visibleByDefault: false }
   ];
@@ -264,7 +263,7 @@ test('advanced settings are hidden/collapsed by default in settings panel', () =
   const visibleAdvanced = settingsGroups.filter(s => s.advanced && !s.visibleByDefault);
 
   assert.equal(visibleBasic.length, 2, 'Basic settings should be visible by default');
-  assert.equal(visibleAdvanced.length, 3, 'Advanced settings should be hidden by default');
+  assert.equal(visibleAdvanced.length, 2, 'Advanced settings should be hidden by default');
 
   for (const s of visibleAdvanced) {
     assert.ok(s.label.includes('Developer') || s.label.includes('Pro') || s.label.includes('Anonymous') || s.label.includes('Auto-Paste'),

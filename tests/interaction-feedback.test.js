@@ -124,7 +124,6 @@ test('advanced settings should be hidden/collapsed by default', () => {
   const settingsSections = [
     { id: 'basic-api', label: 'Provider & API Settings', advanced: false, collapsed: false },
     { id: 'google-workspace', label: 'Google Workspace Integration', advanced: false, collapsed: false },
-    { id: 'client-id', label: 'Client ID Settings (For Developers / Pro)', advanced: true, collapsed: true },
     { id: 'telemetry', label: 'Share Anonymous Usage Data', advanced: true, collapsed: true },
     { id: 'auto-paste', label: 'Auto-Paste to Google Docs', advanced: true, collapsed: true }
   ];
@@ -133,7 +132,7 @@ test('advanced settings should be hidden/collapsed by default', () => {
   const advancedCollapsed = settingsSections.filter(s => s.advanced && s.collapsed);
 
   assert.equal(basicVisible.length, 2, 'Basic settings should be visible');
-  assert.equal(advancedCollapsed.length, 3, 'Advanced settings should be collapsed');
+  assert.equal(advancedCollapsed.length, 2, 'Advanced settings should be collapsed');
 
   for (const s of advancedCollapsed) {
     assert.ok(s.advanced, `Advanced section "${s.id}" should be marked advanced`);

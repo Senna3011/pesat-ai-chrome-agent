@@ -838,17 +838,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "GOOGLE_CONNECT") {
     (async () => {
       try {
-        const customClientId = request.clientId;
-        const data = await chrome.storage.local.get(["googleClientId"]);
-        const clientId = customClientId || data.googleClientId || "";
-
-        if (!clientId) {
-          sendResponse({
-            success: false,
-            error: "Google Client ID is not set. Enter your Google Client ID in Advanced Settings if you want to use the Background API."
-          });
-          return;
-        }
+        const clientId = "472945295505-8g63hosv03bh74dnjhfln9fu93vq3sh5.apps.googleusercontent.com";
 
         const redirectUri = chrome.identity.getRedirectURL("goog");
         const scopes = [

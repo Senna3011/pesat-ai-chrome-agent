@@ -650,52 +650,7 @@
       </div>
 
       <!-- Inline Notification Alert (No alert() popups) -->
-      <div class="google-alert-box hidden" id="googleAlertBox"></div>
-
-      <!-- Advanced / Custom Client ID (Collapsible) -->
-      <details class="advanced-google-details">
-        <summary class="advanced-summary">⚙️ Client ID Settings (For Developers / Pro)</summary>
-        <div class="advanced-body">
-          <div class="client-id-card">
-            <div class="client-id-header">
-              <span class="client-id-icon">&#128273;</span>
-              <div>
-                <div class="client-id-title">Custom OAuth Client ID</div>
-                <div class="client-id-desc">For developers who want to integrate a personal Google Workspace app. Leave blank to use the default Pesat Agent.</div>
-              </div>
-            </div>
-            <div class="client-id-input-group">
-              <input type="text" id="googleClientIdInput" placeholder="xxxx.apps.googleusercontent.com" />
-              <span class="client-id-hint">Saved automatically after successful Google sign-in</span>
-            </div>
-          </div>
-
-          <div class="client-id-guide">
-            <div class="guide-toggle-row">
-              <span class="guide-toggle-label">Google Cloud Console Guide</span>
-              <button type="button" class="btn-guide-toggle" id="btnToggleGoogleGuide">Show Guide</button>
-            </div>
-
-            <div class="google-guide-box hidden" id="googleGuideBox">
-              <div class="guide-box-header">How to Create a Client ID in Google Cloud Console:</div>
-              <ol class="guide-steps-list">
-                <li>Open <a href="https://console.cloud.google.com" target="_blank" class="link-external">Google Cloud Console</a> and create a new project.</li>
-                <li>Enable <strong>Google Sheets API</strong>, <strong>Google Docs API</strong>, and <strong>Google Drive API</strong>.</li>
-                <li>In the <em>OAuth consent screen</em>: choose <strong>External</strong>, fill in the email, and add your email to <em>Test users</em>.</li>
-                <li>In <em>Credentials &rarr; Create Credentials &rarr; OAuth client ID</em>: choose <strong>Web application</strong>, then add the following Authorized redirect URI:</li>
-                <div class="redirect-uri-row">
-                  <a href="#" id="linkRedirectUri" class="link-redirect-uri">Click to open the redirect URI</a>
-                  <button type="button" class="btn-copy-uri" id="btnCopyRedirectUri">Copy URI</button>
-                </div>
-                <div class="redirect-uri-container">
-                  <code id="displayRedirectUri" class="redirect-uri-code">Loading URI...</code>
-                </div>
-                <li>Copy the Client ID from Google Cloud Console and paste it into the field above.</li>
-              </ol>
-            </div>
-          </div>
-        </div>
-      </details>
+<div class="google-alert-box hidden" id="googleAlertBox"></div>
 
       <div class="settings-actions">
         <button class="btn btn-secondary-pill" id="btnCancelSettings">Close</button>
@@ -733,7 +688,7 @@
               <span>🚀 Onboarding / Add Provider</span><span class="drawer-nav-arrow">›</span>
             </button>
             <button type="button" class="drawer-nav-item" id="btnOpenGoogleFromDrawer">
-              <span>🌐 Google Workspace &amp; Client ID</span><span class="drawer-nav-arrow">›</span>
+              <span>🌐 Google Workspace</span><span class="drawer-nav-arrow">›</span>
             </button>
             <div class="usage-stats-card" id="drawerUsageStats">
               <div class="usage-stats-title">📊 Today's Usage (Local)</div>

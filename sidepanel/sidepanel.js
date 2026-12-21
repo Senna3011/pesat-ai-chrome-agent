@@ -76,14 +76,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnToggleSettingsKey = document.getElementById("btnToggleSettingsKey");
   const statTodayRequests = document.getElementById("statTodayRequests");
   const statTodayTokens = document.getElementById("statTodayTokens");
-  const googleClientIdInput = document.getElementById("googleClientIdInput");
   const btnGoogleConnect = document.getElementById("btnGoogleConnect");
   const googleStatusEl = document.getElementById("googleStatus");
   const googleAlertBox = document.getElementById("googleAlertBox");
-  const btnToggleGoogleGuide = document.getElementById("btnToggleGoogleGuide");
-  const googleGuideBox = document.getElementById("googleGuideBox");
-  const displayRedirectUri = document.getElementById("displayRedirectUri");
-  const btnCopyRedirectUri = document.getElementById("btnCopyRedirectUri");
 
   // Onboarding Wizard Elements (BYOK First-Run)
   const onboardingModal = document.getElementById("onboardingModal");
@@ -187,7 +182,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     apiKey: "",
     modelName: CFG.DEFAULT_MODEL,
     sessionOnly: false,
-    googleClientId: "",
     autoPasteDocs: false,
     autoSwitchModel: false,
     enableWebSearch: true,
@@ -2254,7 +2248,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       "apiKey",
       "modelName",
       "sessionOnly",
-      "googleClientId",
       "pesat_models",
       "enableWebSearch",
       "enableTelemetry"
@@ -2291,7 +2284,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       apiKey: sessionKey || local.apiKey || "",
       modelName: activeModelId,
       sessionOnly: !!(sessionKey || local.sessionOnly),
-      googleClientId: local.googleClientId || "",
       autoPasteDocs: !!local.autoPasteDocs,
       autoSwitchModel: !!local.autoSwitchModel,
       enableInPageToolbar: local.enableInPageToolbar !== false,
@@ -2312,7 +2304,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (settingsAutoSwitchModel) settingsAutoSwitchModel.checked = storedSettings.autoSwitchModel;
     if (settingsEnableWebSearch) settingsEnableWebSearch.checked = storedSettings.enableWebSearch !== false;
     if (settingsEnableTelemetry) settingsEnableTelemetry.checked = storedSettings.enableTelemetry === true;
-    if (googleClientIdInput) googleClientIdInput.value = storedSettings.googleClientId;
 
     // Sinkronisasi ke form Wizard
     if (wizardBaseUrl) wizardBaseUrl.value = storedSettings.apiBaseUrl;
@@ -2560,7 +2551,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       apiKey: rawKey,
       modelName: activeModelId,
       sessionOnly,
-      googleClientId: storedSettings.googleClientId || "",
       autoSwitchModel: !!storedSettings.autoSwitchModel
     };
 
@@ -2921,7 +2911,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enableTelemetry = settingsEnableTelemetry ? !!settingsEnableTelemetry.checked : (storedSettings.enableTelemetry === true);
     const base = (apiUrlInput?.value || "").trim() || CFG.DEFAULT_API_BASE_URL;
     const fmt = apiFormatSelect?.value || CFG.DEFAULT_API_FORMAT;
-    const googleId = (googleClientIdInput?.value || "").trim();
 
     storedSettings = {
       apiBaseUrl: base,
@@ -2929,7 +2918,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       apiKey: rawKey,
       modelName: activeModelId,
       sessionOnly,
-      googleClientId: googleId,
       autoPasteDocs,
       enableInPageToolbar,
       autoSwitchModel,
@@ -2947,7 +2935,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         modelName: activeModelId,
         pesat_models: modelsList,
         sessionOnly: true,
-        googleClientId: googleId,
         autoPasteDocs,
         enableInPageToolbar,
         autoSwitchModel,
@@ -2963,7 +2950,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         modelName: activeModelId,
         pesat_models: modelsList,
         sessionOnly: false,
-        googleClientId: googleId,
         autoPasteDocs,
         enableInPageToolbar,
         autoSwitchModel,
@@ -3107,50 +3093,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnGoogleConnect.disabled = true;
     hideGoogleAlert();
     try {
-      // Auto-save client ID dari input jika diisi oleh pengguna
-      let customId = (googleClientIdInput?.value || "").trim();
-      if (!customId) {
-        const localData = await chrome.storage.local.get(["googleClientId"]);
-        customId = localData.googleClientId || "";
-      } else {
-        await chrome.storage.local.set({ googleClientId: customId });
-      }
-
       if (googleConnected) {
         const res = await sendToBackground({ action: "GOOGLE_DISCONNECT" });
         if (res && res.success) {
-          appendLog("Koneksi Google diputuskan.");
+          appendLog("Google connection disconnected.");
           showGoogleAlert("info", "Google connection disconnected. Google Sheets/Docs tab automation still works normally.");
         }
       } else {
-        if (!customId) {
-          // Buka details section agar user tahu kolom pengisian Client ID
-          const detailsEl = document.querySelector(".advanced-google-details");
-          if (detailsEl) detailsEl.open = true;
-          googleClientIdInput?.focus();
-          showGoogleAlert("info", "💡 <strong>Cara Menghubungkan Google Workspace:</strong><br><br>1. <strong>Otomatisasi Tab (Rekomendasi - Tanpa Login):</strong> Anda bisa langsung meminta AI Agent membuka dan mengedit Google Sheets/Docs/Gmail di browser Chrome tanpa setup!<br><br>2. <strong>API Latar Belakang:</strong> Buat OAuth Client ID di Google Cloud Console, masukkan ke kolom <em>ID Klien OAuth Kustom</em> di bawah, lalu klik tombol ini lagi.");
-          btnGoogleConnect.disabled = false;
-          return;
-        }
-
         appendLog("Opening Google sign-in window... please do not close it until finished.");
         const res = await sendToBackground({
-          action: "GOOGLE_CONNECT",
-          clientId: customId || undefined
+          action: "GOOGLE_CONNECT"
         }, 300000);
         if (res && res.success) {
           appendLog(`✅ ${res.message || "Google connected successfully."}`);
           showGoogleAlert("success", `✅ ${res.message || "Google account connected!"}`);
         } else {
           appendLog(`⚠️ Google: ${res?.error || "failed"}`, "WARN");
-          const errText = res?.error || "Google operation failed.";
-          if (errText.toLowerCase().includes("not set") || errText.toLowerCase().includes("not installed")) {
-            const detailsEl = document.querySelector(".advanced-google-details");
-            if (detailsEl) detailsEl.open = true;
-            showGoogleAlert("info", "💡 <strong>Tab automation is active (no login needed):</strong><br>You can ask the AI Agent to open and edit Google Sheets or Docs directly in your Chrome browser tab without signing in here.<br><br><small class='text-secondary'>If you want to connect the background API, enter a Client ID in the Client ID settings below.</small>");
-          } else {
-            showGoogleAlert("error", `❌ ${errText}`);
-          }
+          showGoogleAlert("error", `❌ ${res?.error || "Google operation failed."}`);
         }
       }
     } catch (err) {
@@ -3161,32 +3120,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       await refreshGoogleStatus();
     }
   });
-
-  // ── Google Guide Toggle & Redirect URI Helper ──
-  const currentRedirectUri = (typeof chrome !== "undefined" && chrome.identity?.getRedirectURL)
-    ? chrome.identity.getRedirectURL("goog")
-    : "https://<extension-id>.chromiumapp.org/goog";
-
-  if (displayRedirectUri) {
-    displayRedirectUri.textContent = currentRedirectUri;
-  }
-
-  if (btnCopyRedirectUri) {
-    btnCopyRedirectUri.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(currentRedirectUri);
-        btnCopyRedirectUri.textContent = "✓ Copied!";
-        setTimeout(() => { btnCopyRedirectUri.textContent = "📋 Copy"; }, 2000);
-      } catch (e) {}
-    });
-  }
-
-  if (btnToggleGoogleGuide && googleGuideBox) {
-    btnToggleGoogleGuide.addEventListener("click", () => {
-      const isHidden = googleGuideBox.classList.toggle("hidden");
-      btnToggleGoogleGuide.textContent = isHidden ? "📖 How to Create" : "✕ Close Guide";
-    });
-  }
 
   function sendToContentScript(payload, timeoutMs = 15000, maxRetries = 2, tabId = null) {
     // Target tab eksplisit: argumen > tab kerja task aktif. Mencegah background
