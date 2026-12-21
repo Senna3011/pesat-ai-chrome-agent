@@ -900,9 +900,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 redirectUri: redirectUri
               })
             });
-            const exchangeData = await exchangeRes.json().catch(() => ({}));
+            const exchangeText = await exchangeRes.text();
+            let exchangeData = {};
+            try { exchangeData = JSON.parse(exchangeText); } catch (_) {}
             if (!exchangeRes.ok || !exchangeData.accessToken) {
-              throw new Error(exchangeData.message || exchangeData.error || "Google token exchange via backend failed.");
+              const detail = exchangeData.message || exchangeData.error || exchangeData.detail || exchangeText.slice(0, 300) || `HTTP ${exchangeRes.status}`;
+              throw new Error(`Google token exchange failed (${exchangeRes.status}): ${detail}`);
             }
             const token = exchangeData.accessToken;
             const storageArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : chrome.storage.local;
