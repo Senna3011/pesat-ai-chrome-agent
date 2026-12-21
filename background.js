@@ -890,21 +890,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             if (urlObj.searchParams.get("state") !== state) throw new Error("Invalid OAuth state.");
             const code = urlObj.searchParams.get("code");
             if (!code) throw new Error(urlObj.searchParams.get("error_description") || "Authorization code Google tidak tersedia.");
-            const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+            const exchangeRes = await fetch("https://pesat-ai.pages.dev/api/auth/google/exchange", {
               method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({ client_id: clientId, code, code_verifier: verifier, redirect_uri: redirectUri, grant_type: "authorization_code" })
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                code,
+                codeVerifier: verifier,
+                clientId: clientId,
+                redirectUri: redirectUri
+              })
             });
-            const tokenData = await tokenRes.json().catch(() => ({}));
-            const token = tokenData.access_token;
-            if (!tokenRes.ok || !token) {
-              const msg = tokenData.error_description || tokenData.error || "Failed to exchange Google authorization code.";
-              const lower = String(msg).toLowerCase();
-              if (lower.includes("secret") || tokenData.error === "invalid_client" || tokenData.error === "unauthorized_client") {
-                throw new Error(`${msg} (Hint: this OAuth client is confidential, e.g. Web application. It requires a client_secret that must stay server-side; this extension uses PKCE and needs a public "Chrome extension" client with the redirect URI, or route the code exchange through the backend.)`);
-              }
-              throw new Error(msg);
+            const exchangeData = await exchangeRes.json().catch(() => ({}));
+            if (!exchangeRes.ok || !exchangeData.accessToken) {
+              throw new Error(exchangeData.message || exchangeData.error || "Google token exchange via backend failed.");
             }
+            const token = exchangeData.accessToken;
             const storageArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : chrome.storage.local;
             await storageArea.set({ googleAuthToken: token });
             try {

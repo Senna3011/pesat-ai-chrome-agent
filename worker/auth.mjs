@@ -74,6 +74,47 @@ export async function exchangeGoogleSession(request, env) {
   return { token, expiresAt: new Date((now + expiresIn) * 1000).toISOString(), user: { id: userId, email: profile.email }, tenant: { id: tenantId } };
 }
 
+export async function exchangeGoogleAuthCode({ code, codeVerifier, clientId, redirectUri, env }) {
+  const allowedClients = String(env.GOOGLE_OAUTH_CLIENT_IDS || env.GOOGLE_OAUTH_CLIENT_ID || "").split(",").map((item) => item.trim()).filter(Boolean);
+  if (!allowedClients.length) throw new HttpError(503, "GOOGLE_AUTH_NOT_CONFIGURED");
+  if (!allowedClients.includes(clientId)) throw new HttpError(401, "INVALID_GOOGLE_CLIENT_ID");
+  if (!env.GOOGLE_OAUTH_CLIENT_SECRET) throw new HttpError(503, "GOOGLE_OAUTH_CLIENT_SECRET_NOT_CONFIGURED");
+
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+    code,
+    code_verifier: codeVerifier,
+    redirect_uri: redirectUri,
+    grant_type: "authorization_code"
+  });
+
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new HttpError(401, data.error_description || data.error || "Google token exchange failed.");
+
+  const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${data.access_token}` } });
+  if (!userRes.ok) throw new HttpError(401, "INVALID_GOOGLE_TOKEN");
+  const profile = await userRes.json();
+  const googleUserId = profile.sub || profile.user_id;
+  const verifiedEmail = profile.email_verified === "true" || profile.verified_email === true;
+  if (!googleUserId || !profile.email || !verifiedEmail) throw new HttpError(401, "UNVERIFIED_GOOGLE_ACCOUNT");
+  validateGoogleAudience(profile, env);
+
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || null,
+    expiresIn: Number(data.expires_in) || 3600,
+    user: { id: `google:${googleUserId}`, email: profile.email },
+    tenantId: `personal:${googleUserId}`
+  };
+}
+
 function timingSafeEqual(left, right) {
   if (left.length !== right.length) return false;
   let difference = 0;

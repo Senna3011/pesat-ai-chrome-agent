@@ -1,4 +1,4 @@
-import { exchangeGoogleSession, verifySession } from "./auth.mjs";
+import { exchangeGoogleSession, exchangeGoogleAuthCode, verifySession } from "./auth.mjs";
 import { chat } from "./chat.mjs";
 import { HttpError, corsHeaders, json } from "./helpers.mjs";
 import { createDocument, deleteDocument, listDocuments, readDocument, reindexDocument, searchKnowledge } from "./knowledge.mjs";
@@ -30,6 +30,24 @@ async function route(request, env) {
       if (!rate.success) throw new HttpError(429, "RATE_LIMITED");
     }
     return exchangeGoogleSession(request, env);
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/auth/google/exchange") {
+    const body = await readJson(request, 16_384);
+    if (typeof body.code !== "string" || body.code.length < 10) throw new HttpError(400, "INVALID_INPUT");
+    if (typeof body.codeVerifier !== "string" || body.codeVerifier.length < 10) throw new HttpError(400, "INVALID_INPUT");
+    if (typeof body.clientId !== "string" || body.clientId.length < 10) throw new HttpError(400, "INVALID_INPUT");
+    if (typeof body.redirectUri !== "string" || !body.redirectUri.startsWith("https://")) throw new HttpError(400, "INVALID_INPUT");
+
+    const result = await exchangeGoogleAuthCode({ code: body.code, codeVerifier: body.codeVerifier, clientId: body.clientId, redirectUri: body.redirectUri, env });
+    return json({
+      success: true,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      expiresIn: result.expiresIn,
+      user: result.user,
+      tenantId: result.tenantId
+    });
   }
 
   // Telemetry logs and bug reports routes
