@@ -4437,6 +4437,65 @@ ${d.reducedDOM || "(No interactive elements)"}
     result.isLoopDetected = !!r?.isLoopDetected;
     result.suggestion = r?.suggestion;
 
+    // ── Fallback ke Google Workspace REST API jika paste_text gagal di Google Docs/Sheets ──
+    // Chrome Web Store compliant: hanya memakai OAuth token yang user sudah setujui via Settings
+    if (!r?.success && actionType === "paste_text" && globalThis.PesatSkillRegistry) {
+      try {
+        const tabs = await new Promise(resolve => chrome.tabs.query({ active: true, currentWindow: true }, resolve));
+        const tabUrl = tabs && tabs[0] ? tabs[0].url || "" : "";
+
+        if (/docs\.google\.com\/document\/d\/([a-zA-Z0-9-_]+)/.test(tabUrl)) {
+          const docId = tabUrl.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9-_]+)/)[1];
+          const text = resObj.value || resObj.text || "";
+          if (text) {
+            appendLog("Fallback: menulis ke Google Docs via REST API...", "INFO");
+            const skillRes = await globalThis.PesatSkillRegistry.executeSkill("gworkspace_write_doc", {
+              documentId: docId,
+              text: text
+            }, {
+              backendBaseUrl: CFG.CANONICAL_BACKEND_URL,
+              sendToContentScript,
+              sendToBackground,
+              appendLog,
+              showStatusIndicator
+            });
+            if (skillRes?.success) {
+              r = skillRes;
+              result.success = true;
+              result.message = skillRes.message || "Berhasil menulis ke Google Docs via REST API.";
+              result.stateChanged = true;
+            }
+          }
+        } else if (/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.test(tabUrl)) {
+          const sheetId = tabUrl.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)[1];
+          const text = resObj.value || resObj.text || "";
+          if (text) {
+            appendLog("Fallback: menulis ke Google Sheets via REST API...", "INFO");
+            const rows = text.split("\n").map(line => [line]);
+            const skillRes = await globalThis.PesatSkillRegistry.executeSkill("gworkspace_append_sheet_data", {
+              spreadsheetId: sheetId,
+              range: "Sheet1!A1",
+              rows: rows
+            }, {
+              backendBaseUrl: CFG.CANONICAL_BACKEND_URL,
+              sendToContentScript,
+              sendToBackground,
+              appendLog,
+              showStatusIndicator
+            });
+            if (skillRes?.success) {
+              r = skillRes;
+              result.success = true;
+              result.message = skillRes.message || "Berhasil menulis ke Google Sheets via REST API.";
+              result.stateChanged = true;
+            }
+          }
+        }
+      } catch (fbErr) {
+        appendLog(`Fallback Google Workspace API gagal: ${fbErr.message}`, "WARN");
+      }
+    }
+
     // Auto-wait setelah aksi penting
     if (result.success && (actionType === "navigate" || actionType === "click" || isBatch)) {
       const waitMs = actionType === "navigate" ? 2000 : 600;
@@ -5594,7 +5653,9 @@ ${topCompStr}
 
       const isExplicitExcelOrCsv = /(?:excel|\.xls|\.xlsx|\.csv|spreadsheet|sheets)/i.test(userPrompt);
       const isExplicitNavigateDocs = /(?:(?:buka|open|masukkan|buat(?:kan)?|tulis(?:kan)?|isi(?:kan)?|tempel(?:kan)?|salin|simpan|pindahkan|ekspor|rangkum(?:kan)?|taruh|post)\s+(?:.*?\s+)?(?:ke|di|pada)\s+(?:google\s+)?(?:docs?|dokumen|document|gdocs?)|(?:ke|di|pada)\s+(?:google\s+)?(?:docs?|dokumen|document|gdocs?)|(?:buka|open)\s+(?:google\s+)?(?:docs?|dokumen|document)|docs\.new)/i.test(userPrompt);
+      const isExplicitCreateNewDocs = /(?:buat\s+(?:baru\s+)?(?:google\s+)?(?:docs?|dokumen|document)|create\s+(?:a\s+)?(?:new\s+)?(?:google\s+)?(?:docs?|dokumen|document)|docs\.new|new\s+(?:google\s+)?(?:docs?|dokumen|document)|(?:google\s+)?(?:docs?|dokumen|document)\s+baru)/i.test(userPrompt);
       const isExplicitNavigateSheets = /(?:(?:buka|open|masukkan|buat(?:kan)?|tulis(?:kan)?|isi(?:kan)?|tempel(?:kan)?|salin|simpan|pindahkan|ekspor|taruh)\s+(?:.*?\s+)?(?:ke|di|pada)\s+(?:google\s+)?(?:sheets?|spreadsheet)|(?:ke|di|pada)\s+(?:google\s+)?(?:sheets?|spreadsheet)|(?:buka|open)\s+(?:google\s+)?(?:sheets?|spreadsheet)|sheets\.new|kedalam\s+(?:google\s+)?(?:sheets?|spreadsheet)|(?:buat|masukkan|tempel|isi|tulis|simpan)\s+.*(?:kedalam|ke\s+dalam|ke)\s+(?:google\s+)?(?:sheets?|spreadsheet))/i.test(userPrompt);
+      const isExplicitCreateNewSheets = /(?:buat\s+(?:baru\s+)?(?:google\s+)?(?:sheets?|spreadsheet)|create\s+(?:a\s+)?(?:new\s+)?(?:google\s+)?(?:sheets?|spreadsheet)|sheets\.new|new\s+(?:google\s+)?(?:sheets?|spreadsheet)|(?:google\s+)?(?:sheets?|spreadsheet)\s+baru)/i.test(userPrompt);
 
       const userExplicitDocs = /(?:(?:google|goole|g)\s*docs?|docs\.new|docs\.google\.com|gdocs?|(?:buka|simpan\s+ke|isi\s+ke|masukkan\s+ke|tulis\s+ke|tempel\s+ke|salin\s+ke|ekspor\s+ke|pindahkan\s+ke)\s+(?:(?:google|goole|g)\s*)?docs?|(?:google|goole)\s*dokumen|lembar\s*kerja\s*dokumen|editor\s*dokumen|(?:tulis\s+ke|simpan\s+ke|masukkan\s+ke|tempel\s+ke|ekspor\s+ke)\s+(?:dokumen|docs)|(?:ke|di)\s+(?:google\s+)?(?:docs?|dokumen|document))/i.test(userPrompt);
       const userExplicitSheets = /(?:spreadsheet|google sheets?|sheets\.new|ke dalam spreadsheet|ke spreadsheet|di spreadsheet|isi spreadsheet|buatkan spreadsheet)/i.test(userPrompt);
@@ -6087,7 +6148,7 @@ Jawablah pertanyaan/instruksi pengguna secara langsung, jelas, dan ramah menggun
       const shouldAutoPasteSheets = isExplicitNavigateSheets || (!!storedSettings.autoPasteDocs && (isSheetsSite || /(?:tulis|isi|tempel)\s+(?:ke\s+)?spreadsheet/i.test(userPrompt)));
 
       if (isDocsOutput && shouldAutoPasteDocs && (isDocsSite || isExplicitNavigateDocs)) {
-        if (!isDocsSite && isExplicitNavigateDocs) {
+        if (!isDocsSite && isExplicitCreateNewDocs) {
           appendLog("Opening new Google Docs in a new tab (docs.new)...");
           showStatusIndicator("Opening Google Docs sheet...");
           await sendToBackground({ action: "NAVIGATE_TAB", url: "https://docs.new", newTab: true });
@@ -6125,7 +6186,7 @@ Jawablah pertanyaan/instruksi pengguna secara langsung, jelas, dan ramah menggun
           artifact
         });
       } else if (isSpreadsheetTask && shouldAutoPasteSheets && !isSummarize && (isSheetsSite || isExplicitNavigateSheets)) {
-        if (!isSheetsSite && isExplicitNavigateSheets) {
+        if (!isSheetsSite && isExplicitCreateNewSheets) {
           appendLog("Opening new Google Sheets in a new tab (sheets.new)...");
           showStatusIndicator("Opening Google Sheets...");
           await sendToBackground({ action: "NAVIGATE_TAB", url: "https://sheets.new", newTab: true });
