@@ -32,7 +32,23 @@
     <header class="top-header">
       <div class="brand-cluster">
         <div class="mascot-badge">
-          <img src="../icons/icon48.png" width="32" height="32" alt="Pesat AI Logo" style="object-fit:cover; border-radius:9px;" />
+          <svg width="22" height="22" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Maskot Pesat AI">
+            <defs>
+              <linearGradient id="swiftWing" x1="8" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38BDF8" />
+                <stop offset="100%" stop-color="#2563EB" />
+              </linearGradient>
+              <linearGradient id="swiftVisor" x1="20" y1="24" x2="44" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#34D399" />
+                <stop offset="100%" stop-color="#10B981" />
+              </linearGradient>
+            </defs>
+            <path d="M8 18L32 10L56 18L44 33L32 26L20 33L8 18Z" fill="url(#swiftWing)" />
+            <path d="M14 36L32 29L50 36L32 54L14 36Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2" />
+            <path d="M21 26L32 22L43 26L39 32L32 29L25 32L21 26Z" fill="url(#swiftVisor)" />
+            <polygon points="32,35 37,41 32,48 27,41" fill="#38BDF8" />
+            <circle cx="32" cy="41" r="2" fill="#FFFFFF" />
+          </svg>
         </div>
         <div class="brand-title">
           <h1 class="title">Pesat Agent</h1>
@@ -230,7 +246,7 @@
                   <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
                 </svg>
               </div>
-              <h2 class="provider-title">PesatRouter</h2>
+              <h2 class="provider-title">Test Connection</h2>
             </div>
             <div class="provider-header-actions">
               <label class="toggle-switch small" title="Provider Active">
@@ -251,10 +267,10 @@
             <label class="config-field-label" for="wizardProvider">API Provider</label>
             <div class="config-select-wrapper">
               <select id="wizardProvider" class="config-select">
-                <option value="pesatrouter" selected>PesatRouter</option>
+                <option value="pesatrouter">PesatRouter</option>
+                <option value="google" selected>Google Gemini (OpenAI-compat)</option>
                 <option value="openrouter">OpenRouter</option>
                 <option value="openai">OpenAI</option>
-                <option value="google">Google Gemini (OpenAI-compat)</option>
                 <option value="custom">Custom (Own URL)</option>
               </select>
             </div>
@@ -265,7 +281,7 @@
           <div class="config-field-group">
             <label class="config-field-label" for="wizardBaseUrl">Base URL</label>
             <div class="config-input-wrapper">
-              <input type="text" id="wizardBaseUrl" class="config-input" value="https://api.pesatrouter.com/v1" placeholder="https://api.pesatrouter.com/v1" />
+              <input type="text" id="wizardBaseUrl" class="config-input" value="https://generativelanguage.googleapis.com/v1beta/openai/" placeholder="https://generativelanguage.googleapis.com/v1beta/openai/" />
             </div>
             <p class="config-field-hint">Endpoint must be OpenAI-compatible (…/v1/chat/completions). Agent mode requires function-calling support.</p>
           </div>
@@ -285,7 +301,6 @@
           <div class="config-field-group">
             <div class="config-label-row">
               <label class="config-field-label" for="wizardApiKey">API Key</label>
-              <a href="https://pesatrouter.com" target="_blank" class="link-get-key">Get key at pesatrouter.com →</a>
             </div>
             <div class="config-input-wrapper password-wrapper">
               <input type="password" id="wizardApiKey" class="config-input" placeholder="sk-..." autocomplete="off" />
@@ -296,16 +311,6 @@
                 </svg>
               </button>
             </div>
-            <p class="config-field-hint">Leave empty to use Built-in AI (no key required).</p>
-          </div>
-
-          <!-- Model (optional, for providers without /v1/models) -->
-          <div class="config-field-group">
-            <label class="config-field-label" for="wizardModelName">Model (optional)</label>
-            <div class="config-input-wrapper">
-              <input type="text" id="wizardModelName" class="config-input" placeholder="e.g. gpt-4o, claude-3.5-sonnet" />
-            </div>
-            <p class="config-field-hint">Leave empty to auto-detect from /v1/models. Used as fallback if provider doesn't list models.</p>
           </div>
 
           <div class="wizard-step-actions">
@@ -463,9 +468,9 @@
           <div class="config-select-wrapper">
             <select id="settingsProviderSelect" class="config-select">
               <option value="pesatrouter">PesatRouter</option>
+              <option value="google" selected>Google Gemini (OpenAI-compat)</option>
               <option value="openrouter">OpenRouter</option>
               <option value="openai">OpenAI</option>
-              <option value="google">Google Gemini (OpenAI-compat)</option>
               <option value="custom">Custom (own Base URL)</option>
             </select>
           </div>
@@ -475,7 +480,7 @@
         <div class="config-field-group">
           <label class="config-field-label" for="apiUrlInput">Base URL</label>
           <div class="config-input-wrapper">
-            <input type="text" id="apiUrlInput" class="config-input" value="https://api.pesatrouter.com/v1" placeholder="https://api.pesatrouter.com/v1" />
+            <input type="text" id="apiUrlInput" class="config-input" value="https://generativelanguage.googleapis.com/v1beta/openai/" placeholder="https://generativelanguage.googleapis.com/v1beta/openai/" />
           </div>
           <p class="config-field-hint">Endpoint must be OpenAI-compatible (…/v1/chat/completions). Agent mode requires function-calling support.</p>
         </div>
@@ -493,7 +498,6 @@
         <div class="config-field-group">
           <div class="config-label-row">
             <label class="config-field-label" for="apiKeyInput">API key</label>
-            <a href="https://pesatrouter.com" target="_blank" class="link-get-key">pesatrouter.com →</a>
           </div>
           <div class="config-input-wrapper password-wrapper">
             <input type="password" id="apiKeyInput" class="config-input" placeholder="sk-..." autocomplete="off" />
@@ -506,14 +510,9 @@
           </div>
         </div>
 
-        <!-- Backend quota status (free tier) -->
-        <div class="config-field-group" id="quotaStatusGroup" style="display:none;">
-          <label class="config-field-label">Daily Quota (Free Backend)</label>
-          <div id="quotaStatusText" class="config-field-hint">Loading...</div>
-        </div>
-
         <div class="model-list-header">
           <span class="model-list-title">Model List</span>
+          <input type="text" id="settingsModelSearch" class="config-input" placeholder="Search models..." style="max-width:180px;" />
           <button type="button" class="btn-add-model" id="btnSettingsAddModel">+ Add model</button>
         </div>
 
@@ -650,7 +649,52 @@
       </div>
 
       <!-- Inline Notification Alert (No alert() popups) -->
-<div class="google-alert-box hidden" id="googleAlertBox"></div>
+      <div class="google-alert-box hidden" id="googleAlertBox"></div>
+
+      <!-- Advanced / Custom Client ID (Collapsible) -->
+      <details class="advanced-google-details">
+        <summary class="advanced-summary">⚙️ Client ID Settings (For Developers / Pro)</summary>
+        <div class="advanced-body">
+          <div class="client-id-card">
+            <div class="client-id-header">
+              <span class="client-id-icon">&#128273;</span>
+              <div>
+                <div class="client-id-title">Custom OAuth Client ID</div>
+                <div class="client-id-desc">For developers who want to integrate a personal Google Workspace app. Leave blank to use the default Pesat Agent.</div>
+              </div>
+            </div>
+            <div class="client-id-input-group">
+              <input type="text" id="googleClientIdInput" placeholder="xxxx.apps.googleusercontent.com" />
+              <span class="client-id-hint">Saved automatically after successful Google sign-in</span>
+            </div>
+          </div>
+
+          <div class="client-id-guide">
+            <div class="guide-toggle-row">
+              <span class="guide-toggle-label">Google Cloud Console Guide</span>
+              <button type="button" class="btn-guide-toggle" id="btnToggleGoogleGuide">Show Guide</button>
+            </div>
+
+            <div class="google-guide-box hidden" id="googleGuideBox">
+              <div class="guide-box-header">How to Create a Client ID in Google Cloud Console:</div>
+              <ol class="guide-steps-list">
+                <li>Open <a href="https://console.cloud.google.com" target="_blank" class="link-external">Google Cloud Console</a> and create a new project.</li>
+                <li>Enable <strong>Google Sheets API</strong>, <strong>Google Docs API</strong>, and <strong>Google Drive API</strong>.</li>
+                <li>In the <em>OAuth consent screen</em>: choose <strong>External</strong>, fill in the email, and add your email to <em>Test users</em>.</li>
+                <li>In <em>Credentials &rarr; Create Credentials &rarr; OAuth client ID</em>: choose <strong>Web application</strong>, then add the following Authorized redirect URI:</li>
+                <div class="redirect-uri-row">
+                  <a href="#" id="linkRedirectUri" class="link-redirect-uri">Click to open the redirect URI</a>
+                  <button type="button" class="btn-copy-uri" id="btnCopyRedirectUri">Copy URI</button>
+                </div>
+                <div class="redirect-uri-container">
+                  <code id="displayRedirectUri" class="redirect-uri-code">Loading URI...</code>
+                </div>
+                <li>Copy the Client ID from Google Cloud Console and paste it into the field above.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </details>
 
       <div class="settings-actions">
         <button class="btn btn-secondary-pill" id="btnCancelSettings">Close</button>
@@ -688,7 +732,7 @@
               <span>🚀 Onboarding / Add Provider</span><span class="drawer-nav-arrow">›</span>
             </button>
             <button type="button" class="drawer-nav-item" id="btnOpenGoogleFromDrawer">
-              <span>🌐 Google Workspace</span><span class="drawer-nav-arrow">›</span>
+              <span>🌐 Google Workspace &amp; Client ID</span><span class="drawer-nav-arrow">›</span>
             </button>
             <div class="usage-stats-card" id="drawerUsageStats">
               <div class="usage-stats-title">📊 Today's Usage (Local)</div>
@@ -779,8 +823,24 @@
       <!-- Welcome View (hero maskot + model segmented + starter cards) -->
       <section class="welcome-view" id="welcomeView">
         <div class="welcome-hero">
-          <div class="hero-mascot-circle" id="heroMascotClick" title="Pesat AI Logo">
-            <img src="../icons/icon128.png" width="64" height="64" alt="Pesat AI Logo" style="object-fit:cover; border-radius:50%;" />
+          <div class="hero-mascot-circle" id="heroMascotClick" title="Pesat AI Mascot: Swift-01">
+            <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="swiftWingHero" x1="8" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38BDF8" />
+                  <stop offset="100%" stop-color="#2563EB" />
+                </linearGradient>
+                <linearGradient id="swiftVisorHero" x1="20" y1="24" x2="44" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#34D399" />
+                  <stop offset="100%" stop-color="#10B981" />
+                </linearGradient>
+              </defs>
+              <path d="M8 18L32 10L56 18L44 33L32 26L20 33L8 18Z" fill="url(#swiftWingHero)" />
+              <path d="M14 36L32 29L50 36L32 54L14 36Z" fill="#0F172A" stroke="#38BDF8" stroke-width="2.2" />
+              <path d="M21 26L32 22L43 26L39 32L32 29L25 32L21 26Z" fill="url(#swiftVisorHero)" />
+              <polygon points="32,35 37,41 32,48 27,41" fill="#38BDF8" />
+              <circle cx="32" cy="41" r="2.2" fill="#FFFFFF" />
+            </svg>
           </div>
           <h1 class="hero-title">Hi! How can I help?</h1>
           <p class="hero-subtitle">Ask anything, summarize the open web page, or automate your daily tasks.</p>
@@ -883,9 +943,7 @@
             </button>
             <div class="composer-model-dropdown hidden" id="composerModelDropdown">
               <div class="model-dropdown-header">Select AI Model</div>
-              <div class="model-dropdown-search-row hidden" id="modelDropdownSearchRow">
-                <input type="text" id="modelDropdownSearch" class="model-dropdown-search" placeholder="Search models..." autocomplete="off" />
-              </div>
+              <input type="text" id="composerModelSearch" class="config-input" placeholder="Search models..." style="margin:6px 8px; width:calc(100% - 16px);" />
               <div class="model-dropdown-list" id="modelDropdownList"></div>
               <div class="model-dropdown-footer">
 <button type="button" id="btnOpenSettingsFromPill" class="link-btn">

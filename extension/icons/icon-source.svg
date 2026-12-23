@@ -1,0 +1,23 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="16" y1="24" x2="112" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="40" y1="48" x2="88" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <!-- Swift bird shape -->
+  <path d="M16 56L64 32L112 56L88 104L64 80L40 104L16 56Z" fill="url(#wing)"/>
+  <path d="M28 104L64 78L100 104L64 120L28 104Z" fill="#0F172A" stroke="#38BDF8" stroke-width="4"/>
+  <path d="M42 78L64 70L86 78L78 96L64 70L50 96L42 78Z" fill="url(#visor)"/>
+  <polygon points="64,90 70,100 64,112 58,100" fill="#38BDF8"/>
+  <circle cx="64" cy="100" r="4" fill="#FFFFFF"/>
+</svg>

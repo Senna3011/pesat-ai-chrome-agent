@@ -1,7 +1,7 @@
 // ai-engine.js - Autonomous Agentic Workflow Assistant & Native Tool Calling Engine
 (() => {
   const DEFAULT_CF_WORKER = "https://pesat-ai.pages.dev";
-  const DEFAULT_PESATROUTER = "https://api.pesatrouter.com/v1";
+  const DEFAULT_PESATROUTER = "https://generativelanguage.googleapis.com/v1beta/openai/";
 
   function resolveEndpoint(value, path) {
     const baseUrl = String(value || "").trim() || DEFAULT_PESATROUTER;
@@ -45,44 +45,134 @@
     const raw = String(bodySnippet || "").trim();
     if (!raw) return "";
     if (/^<!doctype|^<html|^<\?xml|^<head|^<body|^<div|^<span|^<title/i.test(raw) || /<html[\s>]/i.test(raw)) return "";
-    // Coba ekstrak pesan manusiawi dari JSON error, bukan raw JSON
     try {
       const parsed = JSON.parse(raw);
-      const msg = parsed?.error?.message || parsed?.message || parsed?.error || "";
-      if (msg && typeof msg === "string") return msg.replace(/\s+/g, " ").slice(0, 180);
-      if (msg && typeof msg === "object") return (msg.message || "").replace(/\s+/g, " ").slice(0, 180);
+      const msg = parsed?.error?.message || parsed?.message || parsed?.error || null;
+      if (typeof msg === "string" && msg.trim()) return msg.replace(/\s+/g, " ").slice(0, 100);
     } catch (_) {}
-    // Jika bukan JSON yang bisa diparse, jangan tampilkan raw JSON mentah
-    if (raw.startsWith("{") || raw.startsWith("[")) return "";
-    return raw.replace(/\s+/g, " ").slice(0, 180);
+    return raw.replace(/\s+/g, " ").slice(0, 100);
   }
 
   function describeHttpError(status, host, model, bodySnippet = "") {
     const detail = cleanErrorDetail(bodySnippet);
-    const suffix = detail ? ` Detail: ${detail}` : "";
-    if (status === 401 || status === 403) return `Invalid API key or no access (HTTP ${status}). Check your key again at pesatrouter.com.${suffix}`;
-    if (status === 404) return `Endpoint not found (HTTP 404). Make sure the Base URL ends with "/v1" — e.g. https://api.pesatrouter.com/v1 — without manually adding /chat/completions.${suffix}`;
-    if (status === 429) return `Rate limit reached (HTTP 429). Wait a moment and try again.${suffix}`;
-    if (status === 400) return `Request rejected (HTTP 400) — the model "${model}" may not be available at this endpoint.${suffix}`;
-    if (status >= 500) return `Server${host ? ` ${host}` : ""} is having issues (HTTP ${status}). Try again later.${suffix}`;
-    return `HTTP ${status}.${suffix || " Unexpected response from the server."}`;
+    const suffix = detail ? ` (${detail})` : "";
+    if (status === 401 || status === 403) return `Invalid API key. Please check your API key and try again.${suffix}`;
+    if (status === 404) return `Endpoint not found. Check your Base URL (e.g. https://generativelanguage.googleapis.com/v1beta/openai/) and make sure you didn't add /chat/completions.`;
+    if (status === 429) return `Too many requests. Please wait a moment and try again.`;
+    if (status === 400) return `Request rejected. The model may not be available at this provider — try a different model.${suffix}`;
+    if (status >= 500) return `Server is having issues. Please try again later.`;
+    if (/model.*not found|not supported for generateContent|is not found for API version/i.test(detail)) {
+      return `Model not available at this provider. Please choose a different model.`;
+    }
+    return `Connection failed (HTTP ${status}). Please check your settings.`;
   }
 
   function describeConnectionFailure(err) {
-    if (err && err.name === "TimeoutError") return err.message;
+    if (err && err.name === "TimeoutError") return "Connection timed out. Please check your internet and Base URL, then try again.";
     if (err && (err instanceof TypeError || /failed to fetch/i.test(err.message || ""))) {
-      const cause = (err.cause && err.cause.message) ? ` Technical detail: ${err.cause.message}` : ` Technical detail: ${err.message}`;
-      return `Network-level connection failed (the server did not respond at all — API key not yet evaluated). Check: (1) internet is active, (2) VPN/proxy/antivirus is not blocking, (3) the Base URL is correct. If your IPv6 network is problematic, try disabling IPv6 or switching networks, then retry.${cause}`;
+      return "Connection failed. Check your internet, VPN/proxy, antivirus, and Base URL, then try again.";
     }
-    return err.message || "Failed to reach the server endpoint";
+    return (err && err.message) ? String(err.message).slice(0, 120) : "Failed to reach the server. Please try again.";
+  }
+
+  function detectProviderFromApiKey(apiKey) {
+    const key = String(apiKey || "").trim();
+    if (!key) return null;
+    if (/^AIza/.test(key)) {
+      return { provider: "google-ai-studio", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", format: "openai-chat", label: "Google AI Studio" };
+    }
+    if (/^sk-or-v1-/.test(key)) {
+      return { provider: "openrouter", baseUrl: "https://openrouter.ai/api/v1", format: "openai-chat", label: "OpenRouter" };
+    }
+    if (/^gsk_/.test(key)) {
+      return { provider: "groq", baseUrl: "https://api.groq.com/openai/v1", format: "openai-chat", label: "Groq" };
+    }
+    if (/^sk-/.test(key)) {
+      return { provider: "openai", baseUrl: "https://api.openai.com/v1", format: "openai-chat", label: "OpenAI" };
+    }
+    if (/^sk-ant-/.test(key)) {
+      return { provider: "anthropic", baseUrl: "https://api.anthropic.com", apiFormat: "anthropic-messages", label: "Anthropic" };
+    }
+    return null;
+  }
+
+  async function detectProviderByProbe(baseUrl, apiKey) {
+    const base = String(baseUrl || "").trim().replace(/\/+$/, "");
+    const key = String(apiKey || "").trim();
+    if (!base || !key) return null;
+    try {
+      const res = await fetch(`${base}/models`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${key}` }
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => ({}));
+      const models = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
+      const modelNames = models.map(m => String(m.id || m.name || "")).join(" ").toLowerCase();
+      if (/gemini/.test(modelNames)) {
+        return { provider: "google-ai-studio", baseUrl: `${base}/`, format: "openai-chat", label: "Google AI Studio (detected)" };
+      }
+      if (/claude/.test(modelNames)) {
+        return { provider: "anthropic", baseUrl: `${base}/`, format: "anthropic-messages", label: "Anthropic (detected)" };
+      }
+      if (/gpt-|openai/.test(modelNames)) {
+        return { provider: "openai", baseUrl: `${base}/`, format: "openai-chat", label: "OpenAI (detected)" };
+      }
+      if (/groq|llama|mixtral/.test(modelNames)) {
+        return { provider: "groq", baseUrl: `${base}/`, format: "openai-chat", label: "Groq (detected)" };
+      }
+      if (/deepseek/.test(modelNames)) {
+        return { provider: "deepseek", baseUrl: `${base}/`, format: "openai-chat", label: "DeepSeek (detected)" };
+      }
+      return { provider: "custom", baseUrl: `${base}/`, format: "openai-chat", label: "Custom OpenAI-compatible (detected)" };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function fetchModelsFromBaseUrl(baseUrl, apiKey, apiFormat) {
+    const base = String(baseUrl || "").trim().replace(/\/+$/, "");
+    const key = String(apiKey || "").trim();
+    const fmt = String(apiFormat || "openai-chat").toLowerCase();
+    if (!base) return { ok: false, error: "Base URL is empty." };
+    if (!key) return { ok: false, error: "API key is required to list models." };
+    if (fmt.includes("anthropic")) return { ok: false, error: "Anthropic format does not expose an OpenAI-compatible /models list." };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch(`${base}/models`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${key}` },
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        throw new Error(describeHttpError(res.status, "", "", body.substring(0, 180)));
+      }
+      const data = await res.json().catch(() => ({}));
+      const list = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
+      const models = [];
+      for (const m of list) {
+        const id = String(m?.id || m?.name || "").trim();
+        if (!id) continue;
+        models.push({ id, name: String(m?.name || id), context: "1M", enabled: true, provider: "custom", badge: "BYOK" });
+      }
+      if (!models.length) return { ok: false, error: "No models returned by this endpoint." };
+      return { ok: true, models };
+    } catch (err) {
+      if (err && err.name === "AbortError") return { ok: false, error: "Request timed out while listing models (10s)." };
+      return { ok: false, error: describeConnectionFailure(err) };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   const canonicalBackendUrl = () => String(globalThis.PESAT_CONFIG?.CANONICAL_BACKEND_URL || DEFAULT_CF_WORKER).replace(/\/+$/, "");
 
   async function getBackendSessionToken() {
-    if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) throw new Error("Backend session is not available.");
+    if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) throw new Error("Backend session not available.");
     const response = await chrome.runtime.sendMessage({ action: "BACKEND_SESSION", backendBaseUrl: canonicalBackendUrl() });
-    if (!response?.success || !response.token) throw new Error(response?.error || "No API key provided. Enter an API key, or connect your Google account to use the Pesat backend.");
+    if (!response?.success || !response.token) throw new Error(response?.error || "Connect your Google account to use the Pesat backend.");
     return response.token;
   }
 
@@ -171,6 +261,9 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
     },
     describeHttpError,
     describeConnectionFailure,
+    detectProviderFromApiKey,
+    detectProviderByProbe,
+    fetchModelsFromBaseUrl,
 
     async testConnection(cfg = {}) {
       const apiKey = (cfg.apiKey || "").trim();
@@ -185,49 +278,36 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
 
           // Probe 1 (murah, tanpa token): GET /models — memisahkan "key salah" (401/403)
           // dari "server tidak terjangkau" sebelum memakan biaya ping chat.
-          // Jika /models berhasil (200), anggap API key valid dan ambil daftar model.
-          const modelsEndpoint = resolveModelsEndpoint(cfg.apiBaseUrl);
-          const probe = await fetchWithTimeout(modelsEndpoint, {
+          // 404/405 (gateway tanpa endpoint /models) → lanjut ke ping chat.
+          const probe = await fetchWithTimeout(resolveModelsEndpoint(cfg.apiBaseUrl), {
             method: "GET",
             headers: { "Authorization": `Bearer ${apiKey}` }
           }, timeoutMs);
-
           if (probe.status === 401 || probe.status === 403) {
             const probeBody = await probe.text().catch(() => "");
             throw Object.assign(new Error(describeHttpError(probe.status, host, model, probeBody.substring(0, 180))), { httpStatus: probe.status });
           }
 
-          // Jika /models berhasil (200), anggap key valid dan ambil daftar model
-          if (probe.ok) {
-            let availableModels = [];
-            try {
-              const data = await probe.json();
-              const list = Array.isArray(data?.data) ? data.data : (Array.isArray(data?.models) ? data.models : []);
-              availableModels = list.map(m => (typeof m === "string" ? m : (m?.id || m?.name || ""))).filter(Boolean);
-            } catch (_) {}
-            const selectedModel = availableModels.length > 0 ? availableModels[0] : model;
-            return {
-              success: true,
-              model: selectedModel,
-              availableModels: availableModels,
-              message: availableModels.length > 0
-                ? `Connection verified. ${availableModels.length} model(s) available. Using: ${selectedModel}`
-                : "Connection verified. API key is valid."
-            };
-          }
-
-          // 404/405 (gateway tanpa endpoint /models) → lanjut ke ping chat dengan model yang dipilih user
-          if (probe.status !== 404 && probe.status !== 405) {
-            const probeBody = await probe.text().catch(() => "");
-            throw Object.assign(new Error(describeHttpError(probe.status, host, model, probeBody.substring(0, 180))), { httpStatus: probe.status });
-          }
-
-          // Jika provider tidak mendukung /v1/models dan user tidak memasukkan model, minta user input model
-          if (!(cfg.modelName || "").trim() && model === "pesat-flash") {
-            return {
-              success: false,
-              error: "This provider does not list models via /v1/models. Please enter a model name in the Model field and test again."
-            };
+          // Jika /models tersedia, deteksi otomatis model pertama yang valid untuk
+          // ping, sehingga Test Connection tidak gagal hanya karena model default
+          // (mis. gemini-2.5-flash) sudah tidak tersedia untuk user baru.
+          let pingModel = model;
+          let availableModels = [];
+          if (probe.status >= 200 && probe.status < 300) {
+            const probeData = await probe.json().catch(() => ({}));
+            const available = Array.isArray(probeData.data)
+              ? probeData.data.map(m => String(m?.id || m?.name || "")).filter(Boolean)
+              : (Array.isArray(probeData) ? probeData.map(m => String(m?.id || m?.name || "")).filter(Boolean) : []);
+            availableModels = available;
+            // Pilih model chat yang valid (bukan TTS/audio/image/embedding) untuk ping,
+            // agar Test Connection tidak gagal pada model yang tidak mendukung teks.
+            const chatCandidates = available.filter(id => !/tts|audio|image|embedding|transcri|moderation|vector/i.test(id));
+            const pickFrom = chatCandidates.length > 0 ? chatCandidates : available;
+            if (pickFrom.length > 0 && !pickFrom.includes(model)) {
+              pingModel = pickFrom[0];
+            } else if (pickFrom.length > 0 && !available.includes(model)) {
+              pingModel = pickFrom[0];
+            }
           }
 
           // Probe 2: ping chat 5 token — memverifikasi model benar-benar bisa dipakai end-to-end.
@@ -238,7 +318,7 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
               "Authorization": `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-              model: model,
+              model: pingModel,
               messages: [{ role: "user", content: "ping" }],
               max_tokens: 5,
               temperature: 0.1
@@ -252,9 +332,11 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
 
           return {
             success: true,
-            model: model,
-            availableModels: [model],
-            message: "Connection verified. Model is available."
+            model: pingModel,
+            availableModels: availableModels,
+            message: availableModels.length > 0
+              ? `Connection verified. ${availableModels.length} model(s) detected. Using: ${pingModel}`
+              : "Connection verified. API key is valid."
           };
         } else {
           const backendToken = await getBackendSessionToken();
@@ -270,9 +352,8 @@ PRINSIP & PROTOKOL INTERAKSI UTAMA:
 
           return {
             success: true,
-            model: "pesat-flash (Free Tier / Cloudflare)",
-            availableModels: ["pesat-flash"],
-            message: "Cloudflare Worker connection ready to use"
+            model: "pesat-flash (Free Tier)",
+            message: "Backend connection ready to use"
           };
         }
       } catch (err) {
@@ -370,8 +451,12 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
         });
         dateLine = `\n\n[CURRENT DATE & TIME — authoritative]: ${formatted}. Treat this as the real current date/time when the user asks about today's date, day, month, or year. Do not guess or use a different date.`;
       } catch (_) {}
+      // Trim DOM context to reduce token usage (max 4000 chars)
+      const trimmedDomContext = domTree && domTree.length > 4000
+        ? domTree.substring(0, 4000) + "\n...[DOM context truncated]"
+        : domTree;
       const fullSystemPrompt = (isAgenticAct
-        ? basePrompt + memoryPrompt + skillPrompt + domContext
+        ? basePrompt + memoryPrompt + skillPrompt + trimmedDomContext
         : basePrompt + memoryPrompt) + dateLine;
 
       const payloadMessages = [
@@ -398,7 +483,8 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
         }
       }
 
-      const maxTokens = Number(config.maxTokens || config.max_tokens) || 4096;
+      const explicitMaxTokens = Number(config.maxTokens || config.max_tokens) || 0;
+      const maxTokens = explicitMaxTokens || (isAgenticAct ? 4096 : 1024);
       // Fase ringan (chat/lookup/ringkasan) pakai timeout lebih pendek agar gagal-cepat;
       // fase agentik (act/plan/validate) tetap 35s.
       const phaseTimeout = (phase === "chat" || phase === "lookup" || isSummarize) ? 20000 : 35000;
