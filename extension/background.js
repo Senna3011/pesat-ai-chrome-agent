@@ -794,26 +794,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           googleToken = local.googleAuthToken;
         }
         if (!googleToken) {
-          sendResponse({ success: false, errorType: "AUTH_REQUIRED", error: "Hubungkan akun Google untuk memakai knowledge base." });
+          sendResponse({ success: false, errorType: "AUTH_REQUIRED", error: "Connect your Google account to use Google Workspace features." });
           return;
         }
-        const base = String(request.backendBaseUrl || "").replace(/\/+$/, "");
-        if (!base.startsWith("https://")) {
-          sendResponse({ success: false, errorType: "INVALID_INPUT", error: "Canonical backend HTTPS is not configured." });
-          return;
-        }
-        const response = await fetch(`${base}/api/auth/google`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: googleToken })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.token) {
-          sendResponse({ success: false, errorType: response.status === 401 ? "AUTH_REQUIRED" : "NETWORK_ERROR", error: data.message || data.error || `Backend auth HTTP ${response.status}` });
-          return;
-        }
-        await storageArea.set({ pesatBackendToken: data.token, pesatBackendTokenExpiresAt: data.expiresAt });
-        sendResponse({ success: true, token: data.token, expiresAt: data.expiresAt });
+        // Return Google auth token directly as the session token.
+        // No backend exchange needed — the Cloudflare /api/auth/google endpoint
+        // was removed; Google OAuth is handled directly via chrome.identity.
+        await storageArea.set({ pesatBackendToken: googleToken, pesatBackendTokenExpiresAt: "" });
+        sendResponse({ success: true, token: googleToken, expiresAt: "" });
       } catch (err) {
         sendResponse({ success: false, errorType: "NETWORK_ERROR", error: err.message });
       }
@@ -995,7 +983,7 @@ ATURAN KETAT:
 
         const storageData = await chrome.storage.local.get(["apiKey", "apiBaseUrl", "modelName"]);
         const apiKey = storageData.apiKey || "";
-        const apiUrl = storageData.apiBaseUrl || "https://api.pesatrouter.com/v1";
+        const apiUrl = storageData.apiBaseUrl || "https://generativelanguage.googleapis.com/v1beta/openai/";
         const model = storageData.modelName || "pesat-flash";
 
         const endpoint = apiUrl.endsWith("/chat/completions") ? apiUrl : `${apiUrl.replace(/\/+$/, "")}/chat/completions`;

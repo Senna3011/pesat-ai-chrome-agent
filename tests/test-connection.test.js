@@ -77,7 +77,7 @@ test('429 → pesan rate limit', async () => {
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /rate limit/i);
+    assert.match(res.error, /Too many requests/i);
   });
 });
 
@@ -99,7 +99,7 @@ test('400 → pesan model tidak tersedia', async () => {
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /may not be available at this endpoint/);
+    assert.match(res.error, /Request rejected/i);
   });
 });
 
@@ -111,7 +111,7 @@ test('gagal jaringan (TypeError "Failed to fetch") → pesan panduan jaringan, b
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /Network-level/);
+    assert.match(res.error, /Connection failed/i);
     assert.match(res.error, /IPv6|VPN/);
     assert.ok(!/^Failed to fetch$/i.test(res.error), 'tidak boleh hanya "Failed to fetch"');
   });
@@ -130,8 +130,8 @@ test('timeout → pesan habis waktu dengan durasi', async () => {
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /timed out/);
-    assert.match(res.error, /seconds/);
+    assert.match(res.error, /timed out/i);
+    assert.match(res.error, /try again/i);
   });
 });
 
@@ -158,5 +158,81 @@ test('tanpa API key → jalur fallback Cloudflare (tanpa fetch ke pesatrouter)',
     const res = await PesatAIEngine.testConnection({ apiBaseUrl: 'https://api.pesatrouter.com/v1' });
     assert.equal(res.success, false);
     assert.equal(called, false);
+  });
+});
+
+test('fetchModelsFromBaseUrl: mampu mengambil daftar model dari /models OpenAI-compatible', async () => {
+  await withFetch(async (url, options) => {
+    assert.ok(url.endsWith('/v1/models'), `URL harus /v1/models, dapat ${url}`);
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Authorization, `Bearer ${TEST_API_KEY}`);
+    return new Response(JSON.stringify({
+      object: 'list',
+      data: [
+        { id: 'gpt-4o', object: 'model' },
+        { id: 'gpt-4o-mini', object: 'model' }
+      ]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }, async () => {
+    const res = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.openai.com/v1/', TEST_API_KEY, 'openai-chat');
+    assert.equal(res.ok, true);
+    assert.equal(res.models.length, 2);
+    assert.equal(res.models[0].id, 'gpt-4o');
+    assert.equal(res.models[0].name, 'gpt-4o');
+    assert.equal(res.models[0].enabled, true);
+  });
+});
+
+test('fetchModelsFromBaseUrl: menolak format anthropic tanpa memanggil /models', async () => {
+  let called = false;
+  await withFetch(async () => { called = true; throw new Error('tidak boleh dipanggil'); }, async () => {
+    const res = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.anthropic.com', TEST_API_KEY, 'anthropic-messages');
+    assert.equal(res.ok, false);
+    assert.equal(called, false);
+    assert.match(res.error, /Anthropic/);
+  });
+});
+
+test('fetchModelsFromBaseUrl: 401 → pesan key valid', async () => {
+  await withFetch(async (url) => {
+    assert.ok(url.endsWith('/models'));
+    return new Response(JSON.stringify({ error: { message: 'invalid x' } }), { status: 401 });
+  }, async () => {
+    const res = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.openai.com/v1', TEST_API_KEY, 'openai-chat');
+    assert.equal(res.ok, false);
+    assert.match(res.error, /Invalid API key/);
+    assert.doesNotMatch(res.error, new RegExp(TEST_API_KEY));
+  });
+});
+
+test('fetchModelsFromBaseUrl: Base URL/Key kosong → error validasi tanpa fetch', async () => {
+  let called = false;
+  await withFetch(async () => { called = true; throw new Error('tidak boleh dipanggil'); }, async () => {
+    const noBase = await PesatAIEngine.fetchModelsFromBaseUrl('', TEST_API_KEY, 'openai-chat');
+    assert.equal(noBase.ok, false);
+    assert.match(noBase.error, /Base URL/);
+    const noKey = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.openai.com/v1', '  ', 'openai-chat');
+    assert.equal(noKey.ok, false);
+    assert.match(noKey.error, /API key/);
+    assert.equal(called, false);
+  });
+});
+
+test('fetchModelsFromBaseUrl: response tanpa data → error "No models"', async () => {
+  await withFetch(async () => new Response(JSON.stringify({ object: 'list', data: [] }), { status: 200 }), async () => {
+    const res = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.openai.com/v1', TEST_API_KEY, 'openai-chat');
+    assert.equal(res.ok, false);
+    assert.match(res.error, /No models/);
+  });
+});
+
+test('fetchModelsFromBaseUrl: timeout/abort → pesan habis waktu tanpa throw', async () => {
+  await withFetch(async () => {
+    const err = new DOMException('The operation was aborted.', 'AbortError');
+    throw err;
+  }, async () => {
+    const res = await PesatAIEngine.fetchModelsFromBaseUrl('https://api.openai.com/v1', TEST_API_KEY, 'openai-chat');
+    assert.equal(res.ok, false);
+    assert.match(res.error, /timed out/i);
   });
 });

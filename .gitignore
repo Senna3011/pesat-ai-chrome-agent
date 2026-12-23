@@ -60,3 +60,5 @@ docs/
 pesat_ai_extension_redesign.html
 .mimosa/
 .kilo/
+# Codebase memory index (local)
+.codebase-memory/

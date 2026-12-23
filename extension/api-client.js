@@ -14,7 +14,7 @@
     }
     if (!detail && statusText) detail = String(statusText);
     if (status === 401 || status === 403) {
-      return `Invalid API key (HTTP ${status}). ${detail || "Check your key at pesatrouter.com."}`;
+      return `Invalid API key (HTTP ${status}). ${detail || "Check your key."}`;
     }
     if (status === 429) return `Rate limit reached (HTTP 429). ${detail || "Please try again shortly."}`;
     if (status === 404) return `Endpoint not found (HTTP 404). ${detail || "Check the Base URL ends with /v1."}`.trim();

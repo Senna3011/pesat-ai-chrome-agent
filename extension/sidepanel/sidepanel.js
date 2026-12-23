@@ -100,6 +100,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnSettingsAddModel = document.getElementById("btnSettingsAddModel");
   const wizardProviderToggle = document.getElementById("wizardProviderToggle");
   const settingsProviderToggle = document.getElementById("settingsProviderToggle");
+  const wizardProvider = document.getElementById("wizardProvider");
+  const settingsProviderSelect = document.getElementById("settingsProviderSelect");
   const btnWizardMore = document.getElementById("btnWizardMore");
   const btnWizardClose = document.getElementById("btnWizardClose");
 
@@ -146,7 +148,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // KONFIGURASI TERPUSAT & BYOK STATE
   // ═══════════════════════════════════════════════════
   const CFG = globalThis.PESAT_CONFIG || {
-    DEFAULT_API_BASE_URL: "https://api.pesatrouter.com/v1",
+    DEFAULT_API_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/",
     DEFAULT_MODEL: "pesat-flash",
     DEFAULT_API_FORMAT: "openai-chat",
     MAX_STEPS: 30,
@@ -2110,12 +2112,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ═══════════════════════════════════════════════════
-  // SETTINGS & BYOK ONBOARDING (Direct pesatrouter.com)
+  // SETTINGS & BYOK ONBOARDING (Direct BYOK)
   // ═══════════════════════════════════════════════════
   function renderModelItems(containerEl, isWizard = false) {
     if (!containerEl) return;
     containerEl.innerHTML = "";
-    modelsList.forEach((m) => {
+    const term = (globalThis.__PESAT_MODEL_SEARCH_TERM__ || "").toLowerCase().trim();
+    const filtered = term
+      ? modelsList.filter(m => String(m.id || m.name || "").toLowerCase().includes(term))
+      : modelsList;
+    filtered.forEach((m) => {
       const row = document.createElement("div");
       row.className = `model-item-row ${m.id === activeModelId && m.enabled !== false ? "selected" : ""} ${m.enabled === false ? "disabled" : ""}`;
       row.setAttribute("data-model-id", m.id);
@@ -2153,7 +2159,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Edit model
       row.querySelector(".btn-edit-model")?.addEventListener("click", async (e) => {
         e.stopPropagation();
-        const newName = await showPrompt("Change the PesatRouter model name:", "Edit Model", m.name);
+        const newName = await showPrompt("Change the model name:", "Edit Model", m.name);
         if (newName && newName.trim()) {
           m.name = newName.trim();
           m.id = newName.trim();
@@ -2200,10 +2206,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderAllModelLists() {
     renderModelItems(wizardModelItemsList, true);
     renderModelItems(settingsModelItemsList, false);
+    renderComposerModelDropdown();
+  }
+
+  function renderComposerModelDropdown(filterTerm) {
+    if (!modelDropdownList) return;
+    const searchEl = document.getElementById("composerModelSearch");
+    const term = (filterTerm !== undefined ? filterTerm : (searchEl ? searchEl.value : "")).toLowerCase().trim();
+    const enabled = modelsList.filter(m => m && m.enabled !== false && m.id);
+    const filtered = term ? enabled.filter(m => String(m.id || m.name || "").toLowerCase().includes(term)) : enabled;
+    modelDropdownList.innerHTML = "";
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "model-opt-empty";
+      empty.style.cssText = "padding:12px 14px; color:var(--text-muted,#94a3b8); font-size:13px; text-align:center;";
+      empty.textContent = "No models found";
+      modelDropdownList.appendChild(empty);
+      return;
+    }
+    filtered.forEach((m) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "model-option-btn" + (m.id === activeModelId ? " active" : "");
+      btn.setAttribute("data-model", m.id);
+      btn.innerHTML = `<div class="model-opt-info"><span class="model-opt-name">${escapeHtml(m.name || m.id)}</span><span class="model-opt-desc">${escapeHtml(m.context || "1M")}</span></div><span class="model-opt-badge">BYOK</span>`;
+      modelDropdownList.appendChild(btn);
+    });
   }
 
   async function handleAddModel() {
-    const name = await showPrompt("Add a PesatRouter model (e.g. pesat-lite, pesat-pro, pesat-flash, pesat-vision):", "Add Model");
+    const name = await showPrompt("Add a model (e.g. gemini-2.5-flash, claude-3-5-sonnet, deepseek-chat):", "Add Model");
     if (!name || !name.trim()) return;
     const trimmed = name.trim();
     if (modelsList.some(m => m.id.toLowerCase() === trimmed.toLowerCase())) {
@@ -2230,11 +2262,141 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // Ambil daftar model dari endpoint /models Base URL dan gabungkan ke modelsList.
+  // Model yang belum ada ditambahkan; yang sudah ada diperbarui nama/context-nya.
+  // Model pesat/eksternal yang sudah ada TIDAK dihapus (konfigurasi tidak hilang).
+  let _modelsSyncTimer = null;
+  let _lastSyncKey = "";
+  let _lastSyncErrorKey = "";
+  const NON_CHAT_MODEL_RE = /embedding|embed-|audio|tts|whisper|dalle|image|transcri|moderation|vector/i;
+  const MAX_NEW_MODELS_PER_SYNC = 60;
+
+  function isLikelyChatModel(id) {
+    return !NON_CHAT_MODEL_RE.test(String(id || ""));
+  }
+
+  async function syncModelsFromBaseUrl(baseUrl, apiKey, apiFormat) {
+    const base = (baseUrl || "").trim();
+    const key = (apiKey || "").trim();
+    const fmt = apiFormat || CFG.DEFAULT_API_FORMAT;
+    if (!base || !key) return { added: 0, updated: 0, skipped: true };
+    if (!globalThis.PesatAIEngine || typeof globalThis.PesatAIEngine.fetchModelsFromBaseUrl !== "function") {
+      return { added: 0, updated: 0, skipped: true };
+    }
+    const syncToken = `${base}|${key}|${fmt}`;
+    if (syncToken === _lastSyncKey) return { added: 0, updated: 0, skipped: true };
+    const res = await globalThis.PesatAIEngine.fetchModelsFromBaseUrl(base, key, fmt);
+    if (!res || !res.ok) {
+      if (syncToken !== _lastSyncErrorKey) {
+        _lastSyncErrorKey = syncToken;
+        appendLog(`⚠️ Auto-detect models: ${res?.error || "failed"}`, "WARN");
+      }
+      return { added: 0, updated: 0, ok: false, error: res?.error };
+    }
+    _lastSyncKey = syncToken;
+    _lastSyncErrorKey = "";
+    const byId = new Map(modelsList.map(m => [m.id, m]));
+    let added = 0, updated = 0;
+    for (const fm of res.models) {
+      if (added >= MAX_NEW_MODELS_PER_SYNC) break;
+      if (!isLikelyChatModel(fm.id)) continue;
+      const cur = byId.get(fm.id);
+      if (cur) {
+        if (fm.name && fm.name !== cur.name) { cur.name = fm.name; updated++; }
+      } else {
+        modelsList.push({ id: fm.id, name: fm.name, context: fm.context || "1M", enabled: true, provider: fm.provider || "custom", badge: fm.badge || "BYOK" });
+        byId.set(fm.id, modelsList[modelsList.length - 1]);
+        added++;
+      }
+    }
+    if (added || updated) {
+      // Jika model aktif saat ini tidak tersedia di list (mis. gemini-2.5-flash
+      // yang sudah dihapus provider), beralih ke model pertama yang terdeteksi.
+      if (!modelsList.some(m => m.id === activeModelId && m.enabled !== false)) {
+        const firstEnabled = modelsList.find(m => m.enabled !== false);
+        if (firstEnabled) {
+          activeModelId = firstEnabled.id;
+          if (storedSettings) storedSettings.modelName = activeModelId;
+        }
+      }
+      saveModelsConfig();
+      renderAllModelLists();
+      appendLog(`🔎 Auto-detected ${res.models.length} model(s) from ${base} (+${added} new, ${updated} updated).`);
+      if (typeof showToast === "function") {
+        showToast(`Model list updated: +${added} new${updated ? `, ${updated} updated` : ""}`, "success", 2600);
+      }
+    }
+    return { added, updated, ok: true, total: res.models.length };
+  }
+
+function mergeAvailableModelIds(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return 0;
+    const byId = new Map(modelsList.map(m => [m.id, m]));
+    let added = 0;
+    for (const raw of ids) {
+      const id = String(raw || "").trim();
+      if (!id || byId.has(id)) continue;
+      const entry = { id, name: id, context: "1M", enabled: true, provider: "custom", badge: "BYOK" };
+      modelsList.push(entry);
+      byId.set(id, entry);
+      added++;
+    }
+    if (added > 0) {
+      saveModelsConfig();
+      renderAllModelLists();
+      appendLog(`Imported ${added} model(s) from provider into model list.`);
+    }
+    if (!modelsList.some(m => m.id === activeModelId && m.enabled !== false)) {
+      const firstEnabled = modelsList.find(m => m.enabled !== false);
+      if (firstEnabled) {
+        activeModelId = firstEnabled.id;
+        if (storedSettings) storedSettings.modelName = activeModelId;
+        saveModelsConfig();
+        renderAllModelLists();
+      }
+    }
+    return added;
+  }
+
+  function scheduleModelsSync(baseEl, keyEl, fmtEl, delay = 1200) {
+    if (_modelsSyncTimer) clearTimeout(_modelsSyncTimer);
+    _modelsSyncTimer = setTimeout(() => {
+      _modelsSyncTimer = null;
+      syncModelsFromBaseUrl(
+        (baseEl?.value || "").trim(),
+        (keyEl?.value || "").trim(),
+        (fmtEl?.value || CFG.DEFAULT_API_FORMAT)
+      ).catch(() => {});
+    }, delay);
+  }
+
+  // Otomatis tarik model dari Base URL/Key yang dipakai (settings & wizard).
+  // Base URL/format dipantau real-time; API key hanya saat selesai diisi (change/blur)
+  // agar tidak memanggil /models berulang kali di tengah pengetikan.
+  function wireModelsAutoSync(baseEl, keyEl, fmtEl) {
+    if (!baseEl && !keyEl && !fmtEl) return;
+    const onBaseInput = () => scheduleModelsSync(baseEl, keyEl, fmtEl, 1200);
+    const onKeyChange = () => scheduleModelsSync(baseEl, keyEl, fmtEl, 600);
+    baseEl?.addEventListener("input", onBaseInput);
+    fmtEl?.addEventListener("change", onBaseInput);
+    keyEl?.addEventListener("change", onKeyChange);
+    keyEl?.addEventListener("blur", onKeyChange);
+  }
+  wireModelsAutoSync(apiUrlInput, apiKeyInput, apiFormatSelect);
+  wireModelsAutoSync(wizardBaseUrl, wizardApiKey, wizardApiFormat);
+
   if (btnWizardAddModel) {
     btnWizardAddModel.addEventListener("click", handleAddModel);
   }
   if (btnSettingsAddModel) {
     btnSettingsAddModel.addEventListener("click", handleAddModel);
+  }
+  const settingsModelSearch = document.getElementById("settingsModelSearch");
+  if (settingsModelSearch) {
+    settingsModelSearch.addEventListener("input", () => {
+      globalThis.__PESAT_MODEL_SEARCH_TERM__ = settingsModelSearch.value || "";
+      renderAllModelLists();
+    });
   }
 
   async function loadSettings() {
@@ -2316,6 +2478,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (wizardApiKey) wizardApiKey.value = storedSettings.apiKey;
     if (wizardSessionOnly) wizardSessionOnly.checked = storedSettings.sessionOnly;
 
+    // Sync provider dropdowns to match stored settings
+    const reverseMap = {
+      "https://api.pesatrouter.com/v1": "pesatrouter",
+      "https://generativelanguage.googleapis.com/v1beta/openai/": "google",
+      "https://openrouter.ai/api/v1": "openrouter",
+      "https://api.openai.com/v1": "openai",
+      "https://api.anthropic.com": "anthropic"
+    };
+    const detectedProvider = reverseMap[storedSettings.apiBaseUrl] || "custom";
+    if (wizardProvider) wizardProvider.value = detectedProvider;
+    if (settingsProviderSelect) settingsProviderSelect.value = detectedProvider;
+
     // Sinkronisasi ke model indicator pill di composer
     if (composerModelName) composerModelName.textContent = activeModelId;
 
@@ -2369,6 +2543,36 @@ document.addEventListener("DOMContentLoaded", async () => {
       onboardingModal.classList.remove("hidden");
       showWizardStep(1);
     }
+  }
+
+  // ── Map provider value to Base URL & API Format ──
+  function mapProviderToConfig(provider) {
+    const map = {
+      pesatrouter: { baseUrl: "https://api.pesatrouter.com/v1", apiFormat: "openai-chat", label: "PesatRouter" },
+      google: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", apiFormat: "openai-chat", label: "Google Gemini (OpenAI-compat)" },
+      openrouter: { baseUrl: "https://openrouter.ai/api/v1", apiFormat: "openai-chat", label: "OpenRouter" },
+      openai: { baseUrl: "https://api.openai.com/v1", apiFormat: "openai-chat", label: "OpenAI" },
+      anthropic: { baseUrl: "https://api.anthropic.com", apiFormat: "anthropic-messages", label: "Anthropic" },
+      custom: null
+    };
+    return map[provider] || null;
+  }
+
+  // ── Auto-switch model when provider changes ──
+  function switchModelForProvider(provider) {
+    if (!Array.isArray(modelsList) || modelsList.length === 0) return;
+    let target = null;
+    if (provider === "google") target = modelsList.find(m => m.provider === "google" && m.enabled !== false);
+    else if (provider === "openai") target = modelsList.find(m => m.provider === "openai" && m.enabled !== false);
+    else if (provider === "anthropic") target = modelsList.find(m => m.provider === "anthropic" && m.enabled !== false);
+    else if (provider === "openrouter") target = modelsList.find(m => m.enabled !== false);
+    else if (provider === "pesatrouter") target = modelsList.find(m => m.provider === "pesat" && m.enabled !== false) || modelsList.find(m => m.enabled !== false);
+    if (!target || target.id === activeModelId) return;
+    activeModelId = target.id;
+    if (typeof storedSettings !== "undefined" && storedSettings) storedSettings.modelName = target.id;
+    if (composerModelName) composerModelName.textContent = target.id;
+    if (typeof modelNameInput !== "undefined" && modelNameInput) modelNameInput.value = target.id;
+    appendLog(`AI model switched to: ${target.id} (provider: ${provider})`);
   }
 
   // ── Onboarding Wizard State & Navigation ──
@@ -2441,7 +2645,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Loading state
     wizardTestResult.classList.remove("hidden", "success", "error");
-    wizardTestResult.textContent = "⏳ Testing connection to pesatrouter.com...";
+    wizardTestResult.textContent = "⏳ Testing connection...";
     btnWizardTest.disabled = true;
     if (btnText) btnText.textContent = "Testing...";
     btnWizardTest.classList.add("loading");
@@ -2459,6 +2663,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         wizardTestResult.textContent = `✅ ${res.message}`;
         wizardConnectionPassed = true;
         appendLog(`⚡ Wizard test connection success: model ${res.model}`);
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 0) {
+          try { mergeAvailableModelIds(res.availableModels); } catch (_) {}
+        }
       } else {
         wizardTestResult.classList.add("error");
         wizardTestResult.classList.remove("success", "hidden");
@@ -2486,7 +2693,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function completeWizardSetup() {
     const rawKey = (wizardApiKey?.value || "").trim();
     if (!rawKey) {
-      await showAlert("API Key is required to use Pesat Agent. Get an API key at pesatrouter.com.");
+      await showAlert("API Key is required to use Pesat Agent. Please enter your API key.");
       wizardApiKey?.focus();
       showWizardStep(1);
       return;
@@ -2537,10 +2744,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (onboardingModal) onboardingModal.classList.add("hidden");
     wizardConnectionPassed = false;
     showWizardStep(1);
-    appendLog("🎉 PesatRouter API key successfully configured.");
+    if (rawKey?.trim() && base?.trim()) {
+      scheduleModelsSync(wizardBaseUrl, wizardApiKey, wizardApiFormat);
+    }
+    appendLog("🎉 API key successfully configured.");
     addMessageToCurrentSession(
       "assistant",
-      "✅ **Configuration Successful!** The extension is connected directly to your **pesatrouter.com** account. Type an automation command or choose a quick button below.",
+      "✅ **Configuration Successful!** The extension is connected to your account. Type an automation command or choose a quick button below.",
       { skipClean: true }
     );
   }
@@ -2748,7 +2958,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function runTestConnectionUI(cfg, resultEl, btnEl) {
     if (!resultEl) return;
     resultEl.classList.remove("hidden", "success", "error");
-    resultEl.textContent = "⏳ Testing connection to pesatrouter.com...";
+    resultEl.textContent = "⏳ Testing connection...";
     if (btnEl) btnEl.disabled = true;
 
     try {
@@ -2757,6 +2967,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         resultEl.classList.add("success");
         resultEl.textContent = `✅ ${res.message} (Model: ${res.model})`;
         appendLog(`⚡ Test Connection success: model ${res.model}`);
+        if (Array.isArray(res.availableModels) && res.availableModels.length > 0) {
+          try { mergeAvailableModelIds(res.availableModels); } catch (_) {}
+        }
       } else {
         resultEl.classList.add("error");
         resultEl.textContent = `❌ ${res.error}`;
@@ -2774,6 +2987,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (btnWizardTest) {
     btnWizardTest.addEventListener("click", runWizardTestConnection);
+  }
+
+  // ── Auto-detect API provider from API key (wizard step 1) ──
+  if (wizardApiKey) {
+    wizardApiKey.addEventListener("input", () => {
+      const key = (wizardApiKey?.value || "").trim();
+      if (!key) return;
+      const detected = globalThis.PesatAIEngine?.detectProviderFromApiKey?.(key);
+      if (!detected) return;
+      if (wizardBaseUrl && wizardBaseUrl.value === CFG.DEFAULT_API_BASE_URL) {
+        wizardBaseUrl.value = detected.baseUrl;
+      }
+      if (wizardApiFormat && wizardApiFormat.value === CFG.DEFAULT_API_FORMAT) {
+        wizardApiFormat.value = detected.format;
+      }
+      appendLog(`🔎 Detected provider: ${detected.label} (${detected.provider})`);
+    });
   }
 
   const btnWizardNext1 = document.getElementById("btnWizardNext1");
@@ -2903,10 +3133,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       globalThis.PesatLogger.refreshConsent();
     }
 
-    if (log) appendLog("✅ PesatRouter API settings saved.");
+    if (log) appendLog("✅ API settings saved.");
     if (close) {
       await loadSettings();
       settingsPanel.classList.add("hidden");
+    }
+    if (apiKeyInput?.value?.trim() && apiUrlInput?.value?.trim()) {
+      scheduleModelsSync(apiUrlInput, apiKeyInput, apiFormatSelect);
     }
   }
 
@@ -2980,11 +3213,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // ── BYOK Gate Helper (pesan panduan jika mencoba chat tanpa key) ──
+  // ── BYOK Gate Helper (message guide if trying to chat without key) ──
   function showByokGateMessage() {
     addMessageToCurrentSession(
       "assistant",
-      "⚠️ **pesatrouter.com API Key Not Configured**\n\nTo run automation instructions, you need an API Key from [pesatrouter.com](https://pesatrouter.com).\n\nPlease click the **⚙️ Settings** button in the top right to enter your Base URL and API Key.",
+      "⚠️ **API Key Not Configured**\n\nTo run automation instructions, you need an API Key.\n\nPlease click the **⚙️ Settings** button in the top right to enter your Base URL and API Key.",
       { skipClean: true }
     );
     if (onboardingModal) onboardingModal.classList.remove("hidden");
@@ -3406,12 +3639,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ═══════════════════════════════════════════════════
-  // LLM BRIDGE (Direct pesatrouter.com BYOK via ai-engine.js)
+  // LLM BRIDGE (Direct BYOK via ai-engine.js)
   // ═══════════════════════════════════════════════════
   async function callLLM(phase, promptText, { image = null, isSummarize = false, onChunk = null } = {}) {
     if (!isConfigured()) {
       showByokGateMessage();
-      throw new Error("pesatrouter API Key is not set.");
+      throw new Error("API Key is not set.");
     }
 
     const session = getCurrentSession();
@@ -8673,7 +8906,17 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   if (btnComposerModel && composerModelDropdown) {
     btnComposerModel.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (composerModelDropdown.classList.contains("hidden")) {
+        renderComposerModelDropdown();
+      }
       composerModelDropdown.classList.toggle("hidden");
+    });
+  }
+
+  const composerModelSearch = document.getElementById("composerModelSearch");
+  if (composerModelSearch) {
+    composerModelSearch.addEventListener("input", () => {
+      renderComposerModelDropdown(composerModelSearch.value);
     });
   }
 
@@ -8847,13 +9090,43 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   if (wizardProviderToggle) {
     wizardProviderToggle.addEventListener("change", (e) => {
       if (settingsProviderToggle) settingsProviderToggle.checked = e.target.checked;
-      appendLog(e.target.checked ? "Provider PesatRouter diaktifkan." : "Provider PesatRouter dinonaktifkan.");
+      appendLog(e.target.checked ? "Provider enabled." : "Provider disabled.");
     });
   }
   if (settingsProviderToggle) {
     settingsProviderToggle.addEventListener("change", (e) => {
       if (wizardProviderToggle) wizardProviderToggle.checked = e.target.checked;
-      appendLog(e.target.checked ? "Provider PesatRouter diaktifkan." : "Provider PesatRouter dinonaktifkan.");
+      appendLog(e.target.checked ? "Provider enabled." : "Provider disabled.");
+    });
+  }
+
+  // ── Provider dropdown → auto-update Base URL & API Format ──
+  function applyProviderToForm(provider, baseUrlEl, formatEl, isWizard = true) {
+    if (!provider || provider === "custom") return;
+    const cfg = mapProviderToConfig(provider);
+    if (!cfg) return;
+    // Dropdown provider adalah pilihan eksplisit user → selalu update Base URL & format
+    // sesuai provider, agar mengikuti pilihan user tanpa tergantung nilai sebelumnya.
+    if (baseUrlEl) baseUrlEl.value = cfg.baseUrl;
+    if (formatEl) formatEl.value = cfg.apiFormat;
+    switchModelForProvider(provider);
+    appendLog(`Provider "${cfg.label}" selected — Base URL set to ${cfg.baseUrl}`);
+  }
+
+  if (wizardProvider) {
+    wizardProvider.addEventListener("change", (e) => {
+      applyProviderToForm(e.target.value, wizardBaseUrl, wizardApiFormat, true);
+      scheduleModelsSync(wizardBaseUrl, wizardApiKey, wizardApiFormat);
+      // Enable Next button if wizard step 2 needs it
+      const btnNext2 = document.getElementById("btnWizardNext2");
+      if (btnNext2) btnNext2.disabled = !wizardConnectionPassed;
+    });
+  }
+
+  if (settingsProviderSelect) {
+    settingsProviderSelect.addEventListener("change", (e) => {
+      applyProviderToForm(e.target.value, apiUrlInput, apiFormatSelect, false);
+      scheduleModelsSync(apiUrlInput, apiKeyInput, apiFormatSelect);
     });
   }
 
@@ -9150,7 +9423,7 @@ Susun ulang rencana: pertahankan subtask lama yang sudah done apa adanya, ganti 
   initQuickChipsSlider();
   checkOnboarding();
   await checkPendingPrompt();
-  appendLog("Sesi ekstensi v5.2 (Direct PesatRouter BYOK) diaktifkan.", "INFO", { timestamp: Date.now() }, "SESSION_OPEN");
+  appendLog("Extension session v5.2 (Direct BYOK) started.", "INFO", { timestamp: Date.now() }, "SESSION_OPEN");
 
   btnSend.addEventListener("click", () => {
     if (isAgentRunning) {

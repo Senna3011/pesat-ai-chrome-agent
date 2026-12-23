@@ -1,7 +1,7 @@
 // config.js - Global configuration & defaults for Pesat AI Chrome Extension
 (() => {
   const PESAT_CONFIG = {
-    DEFAULT_API_BASE_URL: "https://api.pesatrouter.com/v1",
+    DEFAULT_API_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/",
     DEFAULT_MODEL: "pesat-flash",
     DEFAULT_API_FORMAT: "openai-chat",
     CANONICAL_BACKEND_URL: "https://pesat-ai.pages.dev",
