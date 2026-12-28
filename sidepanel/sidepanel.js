@@ -3204,6 +3204,25 @@ function mergeAvailableModelIds(ids) {
     });
   }
 
+  // In-Page Text Selection Popup Toolbar toggle: simpan status seketika ke chrome.storage.local.
+  if (settingsEnableInPageToolbar) {
+    settingsEnableInPageToolbar.addEventListener("change", async (e) => {
+      const val = !!e.target.checked;
+      const previousValue = storedSettings.enableInPageToolbar === true;
+      storedSettings.enableInPageToolbar = val;
+      try {
+        await chrome.storage.local.set({ enableInPageToolbar: val });
+      } catch (error) {
+        storedSettings.enableInPageToolbar = previousValue;
+        settingsEnableInPageToolbar.checked = previousValue;
+        appendLog(`Failed to save In-Page Toolbar setting: ${error.message}`, "ERROR");
+        if (typeof showToast === "function") showToast("Gagal menyimpan pengaturan In-Page Toolbar.", "error", 3000);
+        return;
+      }
+      appendLog(val ? "📋 In-Page Text Selection Popup Toolbar enabled." : "📋 In-Page Text Selection Popup Toolbar disabled.");
+    });
+  }
+
   const btnOpenShortcuts = document.getElementById("btnOpenShortcuts");
   if (btnOpenShortcuts) {
     btnOpenShortcuts.addEventListener("click", () => {
