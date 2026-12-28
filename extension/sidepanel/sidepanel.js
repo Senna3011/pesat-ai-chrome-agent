@@ -2452,7 +2452,7 @@ function mergeAvailableModelIds(ids) {
       googleClientId: local.googleClientId || "",
       autoPasteDocs: !!local.autoPasteDocs,
       autoSwitchModel: !!local.autoSwitchModel,
-      enableInPageToolbar: local.enableInPageToolbar !== false,
+      enableInPageToolbar: local.enableInPageToolbar === true,
       enableWebSearch: local.enableWebSearch !== false,
       enableTelemetry: local.enableTelemetry === true,
       maxTokens: local.maxTokens || undefined
@@ -3071,7 +3071,7 @@ function mergeAvailableModelIds(ids) {
     const rawKey = (apiKeyInput?.value || "").trim();
     const sessionOnly = !!settingsSessionOnly?.checked;
     const autoPasteDocs = !!settingsAutoPasteDocs?.checked;
-    const enableInPageToolbar = settingsEnableInPageToolbar ? !!settingsEnableInPageToolbar.checked : true;
+    const enableInPageToolbar = settingsEnableInPageToolbar ? !!settingsEnableInPageToolbar.checked : false;
     const autoSwitchModel = settingsAutoSwitchModel ? !!settingsAutoSwitchModel.checked : false;
     const enableWebSearch = settingsEnableWebSearch ? !!settingsEnableWebSearch.checked : (storedSettings.enableWebSearch !== false);
     const enableTelemetry = settingsEnableTelemetry ? !!settingsEnableTelemetry.checked : (storedSettings.enableTelemetry === true);

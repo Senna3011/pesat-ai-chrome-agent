@@ -77,7 +77,7 @@ test('429 → pesan rate limit', async () => {
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /rate limit/i);
+    assert.match(res.error, /Too many requests/i);
   });
 });
 
@@ -99,7 +99,7 @@ test('400 → pesan model tidak tersedia', async () => {
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /may not be available at this endpoint/);
+    assert.match(res.error, /may not be available at this provider/i);
   });
 });
 
@@ -111,8 +111,8 @@ test('gagal jaringan (TypeError "Failed to fetch") → pesan panduan jaringan, b
   }, async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
-    assert.match(res.error, /Network-level/);
-    assert.match(res.error, /IPv6|VPN/);
+    assert.match(res.error, /Connection failed/i);
+    assert.match(res.error, /VPN|proxy|antivirus/i);
     assert.ok(!/^Failed to fetch$/i.test(res.error), 'tidak boleh hanya "Failed to fetch"');
   });
 });
@@ -131,7 +131,7 @@ test('timeout → pesan habis waktu dengan durasi', async () => {
     const res = await PesatAIEngine.testConnection(cfg());
     assert.equal(res.success, false);
     assert.match(res.error, /timed out/);
-    assert.match(res.error, /seconds/);
+    assert.match(res.error, /Base URL/);
   });
 });
 

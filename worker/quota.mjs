@@ -30,15 +30,27 @@ async function checkQuota(env, userId, type) {
   return { allowed: remaining > 0, remaining: Math.max(0, remaining), limit: RAG_DAILY_LIMIT, type, used: ragCount };
 }
 
-// Increment usage counter after a successful request.
+// Increment usage counter atomically. Returns true if the increment succeeded
+// (i.e. the user was still within quota), false if the limit was already reached.
+// This prevents the race condition between checkQuota and incrementQuota.
 async function incrementQuota(env, userId, type) {
-  if (!env.DB) return;
+  if (!env.DB) return true;
   const date = todayUTC();
   const column = type === "chat" ? "chat_count" : "rag_count";
-  await env.DB.prepare(
+  const limit = type === "chat" ? CHAT_DAILY_LIMIT : RAG_DAILY_LIMIT;
+  const otherColumn = type === "chat" ? "rag_count" : "chat_count";
+  const chatVal = type === "chat" ? 1 : 0;
+  const ragVal = type === "rag" ? 1 : 0;
+
+  // Atomic upsert with conditional increment: only increments if current count < limit.
+  const result = await env.DB.prepare(
     `INSERT INTO usage_quota (user_id, date, chat_count, rag_count) VALUES (?, ?, ?, ?)
-     ON CONFLICT(user_id, date) DO UPDATE SET ${column} = ${column} + 1`
-  ).bind(userId, date, type === "chat" ? 1 : 0, type === "rag" ? 1 : 0).run();
+     ON CONFLICT(user_id, date) DO UPDATE SET ${column} = ${column} + 1
+     WHERE ${column} < ?`
+  ).bind(userId, date, chatVal, ragVal, limit).run();
+
+  // If no row was affected, the limit was reached.
+  return (result?.meta?.changes || 0) > 0;
 }
 
 // Get current quota status for a user (for UI display).

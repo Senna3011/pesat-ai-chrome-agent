@@ -4883,6 +4883,44 @@ ${tabText}`;
   let dismissedSelectionText = "";
   let enableInPageToolbar = false;
 
+  async function loadInPageToolbarSetting() {
+    try {
+      const res = await new Promise((resolve) => {
+        chrome.storage.local.get(["enableInPageToolbar"], resolve);
+      });
+      enableInPageToolbar = res.enableInPageToolbar !== false;
+      if (enableInPageToolbar) {
+        document.addEventListener("mouseup", handleTextSelection);
+        document.addEventListener("selectionchange", handleSelectionChange);
+        document.addEventListener("mousedown", handleDocumentMouseDown);
+      } else {
+        document.removeEventListener("mouseup", handleTextSelection);
+        document.removeEventListener("selectionchange", handleSelectionChange);
+        document.removeEventListener("mousedown", handleDocumentMouseDown);
+      }
+    } catch (_) {}
+  }
+
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.enableInPageToolbar) {
+      const next = changes.enableInPageToolbar.newValue !== false;
+      enableInPageToolbar = next;
+      if (next) {
+        document.addEventListener("mouseup", handleTextSelection);
+        document.addEventListener("selectionchange", handleSelectionChange);
+        document.addEventListener("mousedown", handleDocumentMouseDown);
+      } else {
+        document.removeEventListener("mouseup", handleTextSelection);
+        document.removeEventListener("selectionchange", handleSelectionChange);
+        document.removeEventListener("mousedown", handleDocumentMouseDown);
+        if (pesatSelectionPopover) pesatSelectionPopover.style.display = "none";
+        if (pesatSelectionToolbar) pesatSelectionToolbar.style.display = "none";
+      }
+    }
+  });
+
+  loadInPageToolbarSetting();
+
   function captureActivePageSelection() {
     let text = "";
     let range = null;
@@ -5130,11 +5168,17 @@ ${tabText}`;
   }
 
   function handleTextSelection() {
-    // Fitur floating selection toolbar dinonaktifkan permanen per arahan UX Pak Nell & Reza
-    return;
+    if (!enableInPageToolbar) return;
+    try {
+      const sel = captureActivePageSelection();
+      if (!sel || !sel.text || sel.text.length < 2) return;
+      const rect = sel.rect || { left: 0, top: 0, width: 0, height: 0 };
+      showSelectionPopover(sel.text, "summarize", rect);
+    } catch (_) {}
   }
 
   function showSelectionPopover(selectedText, taskType, anchorRect) {
+    if (!enableInPageToolbar) return;
     const root = getOrCreatePesatShadowRoot();
     if (!pesatSelectionPopover) {
       pesatSelectionPopover = document.createElement("div");

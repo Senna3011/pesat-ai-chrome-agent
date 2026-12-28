@@ -7,7 +7,16 @@ import { checkQuota, incrementQuota, getQuotaStatus, CHAT_DAILY_LIMIT, RAG_DAILY
 
 async function health(env) {
   const bindings = { d1: Boolean(env.DB), vectorize: Boolean(env.VECTORIZE), ai: Boolean(env.AI || (env.EMBEDDING_BASE_URL && env.EMBEDDING_API_KEY)) };
-  return { status: Object.values(bindings).every(Boolean) ? "ok" : "degraded", service: "pesat-rag-worker", bindings };
+  let d1Ok = false;
+  let vectorizeOk = false;
+  if (env.DB) {
+    try { await env.DB.prepare("SELECT 1").first(); d1Ok = true; } catch (_) {}
+  }
+  if (env.VECTORIZE) {
+    try { await env.VECTORIZE.query(new Array(1024).fill(0), { topK: 1 }); vectorizeOk = true; } catch (_) {}
+  }
+  const allOk = Object.values(bindings).every(Boolean) && (bindings.d1 ? d1Ok : true) && (bindings.vectorize ? vectorizeOk : true);
+  return { status: allOk ? "ok" : "degraded", service: "pesat-rag-worker", bindings, checks: { d1: d1Ok, vectorize: vectorizeOk } };
 }
 
 async function getJob(env, session, id) {
@@ -61,17 +70,15 @@ async function route(request, env) {
   }
 
   if (request.method === "POST" && url.pathname === "/api/knowledge/search") {
-    const quota = await checkQuota(env, session.userId, "rag");
-    if (!quota.allowed) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily RAG search limit reached (${RAG_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
+    const quotaOk = await incrementQuota(env, session.userId, "rag");
+    if (!quotaOk) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily RAG search limit reached (${RAG_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
     const result = await searchKnowledge(request, env, session);
-    await incrementQuota(env, session.userId, "rag");
     return result;
   }
   if (request.method === "POST" && url.pathname === "/api/chat") {
-    const quota = await checkQuota(env, session.userId, "chat");
-    if (!quota.allowed) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily chat limit reached (${CHAT_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
+    const quotaOk = await incrementQuota(env, session.userId, "chat");
+    if (!quotaOk) throw new HttpError(429, "QUOTA_EXCEEDED", `Daily chat limit reached (${CHAT_DAILY_LIMIT}/day). Use your own API key for unlimited access.`);
     const result = await chat(request, env, session);
-    await incrementQuota(env, session.userId, "chat");
     return result;
   }
 

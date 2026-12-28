@@ -26,7 +26,7 @@ async function audit(env, session, action, resourceType, resourceId, details = {
 }
 
 async function getDocument(env, session, id) {
-  const document = await env.DB.prepare("SELECT id, title, source_type, source_url, mime_type, content_hash, version, status, byte_size, metadata_json, created_at, updated_at FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL")
+  const document = await env.DB.prepare("SELECT id, title, source_type, source_url, mime_type, content_hash, content, version, status, byte_size, metadata_json, created_at, updated_at FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL")
     .bind(id, session.tenantId).first();
   if (!document) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
   document.metadata = JSON.parse(document.metadata_json || "{}");
@@ -53,16 +53,14 @@ export async function createDocument(request, env, session) {
 
   const id = newId("doc");
   const now = new Date().toISOString();
-  const r2Key = `${session.tenantId}/originals/${id}`;
   const chunks = await chunkDocument(normalized, id, 1);
   if (chunks.length > LIMITS.maxDocumentChunks) throw new HttpError(413, "DOCUMENT_REQUIRES_ASYNC_INGESTION");
   const vectors = await embedTexts(chunks.map((chunk) => chunk.content), env);
-  if (env.ORIGINALS) await env.ORIGINALS.put(r2Key, content, { httpMetadata: { contentType: mimeType }, customMetadata: { tenantId: session.tenantId, documentId: id, contentHash } });
 
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO documents (id, tenant_id, owner_user_id, title, source_type, source_url, mime_type, content_hash, r2_key, version, status, byte_size, metadata_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'indexing', ?, ?, ?, ?)")
-        .bind(id, session.tenantId, session.userId, title, sourceType, sourceUrl || null, mimeType, contentHash, env.ORIGINALS ? r2Key : null, byteSize, JSON.stringify(body.metadata || {}), now, now),
+      env.DB.prepare("INSERT INTO documents (id, tenant_id, owner_user_id, title, source_type, source_url, mime_type, content_hash, content, version, status, byte_size, metadata_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'indexing', ?, ?, ?, ?)")
+        .bind(id, session.tenantId, session.userId, title, sourceType, sourceUrl || null, mimeType, contentHash, normalized, byteSize, JSON.stringify(body.metadata || {}), now, now),
       ...chunks.map((chunk) => env.DB.prepare("INSERT INTO chunks (id, tenant_id, document_id, chunk_index, content, content_hash, char_start, char_end, token_estimate, vector_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(chunk.id, session.tenantId, id, chunk.index, chunk.content, chunk.contentHash, chunk.charStart, chunk.charEnd, Math.ceil(chunk.content.length / 4), chunk.id, now))
     ]);
@@ -74,7 +72,7 @@ export async function createDocument(request, env, session) {
     await env.DB.prepare("UPDATE documents SET status = 'ready', updated_at = ? WHERE id = ? AND tenant_id = ?").bind(new Date().toISOString(), id, session.tenantId).run();
     await audit(env, session, "document.create", "document", id, { chunkCount: chunks.length, contentHash });
   } catch (error) {
-    await Promise.allSettled([(env.ORIGINALS ? env.ORIGINALS.delete(r2Key) : Promise.resolve()), env.VECTORIZE.deleteByIds(chunks.map((chunk) => chunk.id))]);
+    await Promise.allSettled([env.VECTORIZE.deleteByIds(chunks.map((chunk) => chunk.id))]);
     await env.DB.prepare("DELETE FROM documents WHERE id = ? AND tenant_id = ?").bind(id, session.tenantId).run().catch(() => {});
     throw error;
   }
@@ -114,12 +112,11 @@ export async function readDocument(env, session, id, url = null) {
 
 export async function deleteDocument(env, session, id) {
   requireBindings(env);
-  const document = await env.DB.prepare("SELECT id, r2_key FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL").bind(id, session.tenantId).first();
+  const document = await env.DB.prepare("SELECT id FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL").bind(id, session.tenantId).first();
   if (!document) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
   const chunkRows = await env.DB.prepare("SELECT vector_id FROM chunks WHERE document_id = ? AND tenant_id = ?").bind(id, session.tenantId).all();
   const vectorIds = (chunkRows.results || []).map((row) => row.vector_id);
   if (vectorIds.length) await env.VECTORIZE.deleteByIds(vectorIds);
-  if (env.ORIGINALS && document.r2_key) await env.ORIGINALS.delete(document.r2_key);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM chunks WHERE document_id = ? AND tenant_id = ?").bind(id, session.tenantId),
     env.DB.prepare("UPDATE documents SET deleted_at = ?, status = 'deleted', updated_at = ? WHERE id = ? AND tenant_id = ?").bind(new Date().toISOString(), new Date().toISOString(), id, session.tenantId)
@@ -130,12 +127,11 @@ export async function deleteDocument(env, session, id) {
 
 export async function reindexDocument(env, session, id) {
   requireBindings(env);
-  const document = await env.DB.prepare("SELECT id, title, source_type, mime_type, content_hash, r2_key, version FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL").bind(id, session.tenantId).first();
+  const document = await env.DB.prepare("SELECT id, title, source_type, mime_type, content, content_hash, version FROM documents WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL").bind(id, session.tenantId).first();
   if (!document) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
-  if (!env.ORIGINALS) throw new HttpError(503, "R2_STORAGE_NOT_CONFIGURED");
-  const object = await env.ORIGINALS.get(document.r2_key);
-  if (!object) throw new HttpError(409, "ORIGINAL_NOT_FOUND");
-  const normalized = normalizeText(await object.text(), document.mime_type);
+  if (!document.content) throw new HttpError(409, "ORIGINAL_CONTENT_NOT_FOUND");
+  const normalized = normalizeText(document.content, document.mime_type);
+  if (!normalized) throw new HttpError(400, "EMPTY_DOCUMENT");
   const version = document.version + 1;
   const chunks = await chunkDocument(normalized, id, version);
   if (chunks.length > LIMITS.maxDocumentChunks) throw new HttpError(413, "DOCUMENT_REQUIRES_ASYNC_INGESTION");
@@ -147,7 +143,7 @@ export async function reindexDocument(env, session, id) {
     env.DB.prepare("DELETE FROM chunks WHERE document_id = ? AND tenant_id = ?").bind(id, session.tenantId),
     ...chunks.map((chunk) => env.DB.prepare("INSERT INTO chunks (id, tenant_id, document_id, chunk_index, content, content_hash, char_start, char_end, token_estimate, vector_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(chunk.id, session.tenantId, id, chunk.index, chunk.content, chunk.contentHash, chunk.charStart, chunk.charEnd, Math.ceil(chunk.content.length / 4), chunk.id, new Date().toISOString())),
-    env.DB.prepare("UPDATE documents SET version = ?, status = 'ready', updated_at = ? WHERE id = ? AND tenant_id = ?").bind(version, new Date().toISOString(), id, session.tenantId)
+    env.DB.prepare("UPDATE documents SET version = ?, status = 'ready', updated_at = ?, content_hash = ? WHERE id = ? AND tenant_id = ?").bind(version, new Date().toISOString(), await sha256(normalized), id, session.tenantId)
   ]);
   if (oldIds.length) await env.VECTORIZE.deleteByIds(oldIds);
   await audit(env, session, "document.reindex", "document", id, { version, chunkCount: chunks.length });
