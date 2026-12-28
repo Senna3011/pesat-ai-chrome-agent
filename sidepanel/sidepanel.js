@@ -2466,7 +2466,7 @@ function mergeAvailableModelIds(ids) {
     if (apiKeyInput) apiKeyInput.value = storedSettings.apiKey;
     if (settingsSessionOnly) settingsSessionOnly.checked = storedSettings.sessionOnly;
     if (settingsAutoPasteDocs) settingsAutoPasteDocs.checked = storedSettings.autoPasteDocs;
-    if (settingsEnableInPageToolbar) settingsEnableInPageToolbar.checked = storedSettings.enableInPageToolbar;
+    if (settingsEnableInPageToolbar) settingsEnableInPageToolbar.checked = storedSettings.enableInPageToolbar === true;
     if (settingsAutoSwitchModel) settingsAutoSwitchModel.checked = storedSettings.autoSwitchModel;
     if (settingsEnableWebSearch) settingsEnableWebSearch.checked = storedSettings.enableWebSearch !== false;
     if (settingsEnableTelemetry) settingsEnableTelemetry.checked = storedSettings.enableTelemetry === true;

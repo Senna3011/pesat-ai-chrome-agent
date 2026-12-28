@@ -4888,7 +4888,7 @@ ${tabText}`;
       const res = await new Promise((resolve) => {
         chrome.storage.local.get(["enableInPageToolbar"], resolve);
       });
-      enableInPageToolbar = res.enableInPageToolbar !== false;
+      enableInPageToolbar = res.enableInPageToolbar === true;
       if (enableInPageToolbar) {
         document.addEventListener("mouseup", handleTextSelection);
         document.addEventListener("selectionchange", handleSelectionChange);
@@ -4903,7 +4903,7 @@ ${tabText}`;
 
   chrome.storage.onChanged.addListener((changes) => {
     if (changes.enableInPageToolbar) {
-      const next = changes.enableInPageToolbar.newValue !== false;
+      const next = changes.enableInPageToolbar.newValue === true;
       enableInPageToolbar = next;
       if (next) {
         document.addEventListener("mouseup", handleTextSelection);
