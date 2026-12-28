@@ -2415,7 +2415,8 @@ function mergeAvailableModelIds(ids) {
       "googleClientId",
       "pesat_models",
       "enableWebSearch",
-      "enableTelemetry"
+      "enableTelemetry",
+      "enableInPageToolbar"
     ]);
 
     if (Array.isArray(local.pesat_models) && local.pesat_models.length > 0) {
