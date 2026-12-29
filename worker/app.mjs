@@ -1,6 +1,6 @@
 import { exchangeGoogleSession, exchangeGoogleAuthCode, verifySession } from "./auth.mjs";
 import { chat } from "./chat.mjs";
-import { HttpError, corsHeaders, json } from "./helpers.mjs";
+import { HttpError, corsHeaders, json, readJson } from "./helpers.mjs";
 import { createDocument, deleteDocument, listDocuments, readDocument, reindexDocument, searchKnowledge } from "./knowledge.mjs";
 import { handleTelemetryLogs, handleTelemetryReports } from "./telemetry.mjs";
 import { checkQuota, incrementQuota, getQuotaStatus, CHAT_DAILY_LIMIT, RAG_DAILY_LIMIT } from "./quota.mjs";
@@ -49,14 +49,14 @@ async function route(request, env) {
     if (typeof body.redirectUri !== "string" || !body.redirectUri.startsWith("https://")) throw new HttpError(400, "INVALID_INPUT");
 
     const result = await exchangeGoogleAuthCode({ code: body.code, codeVerifier: body.codeVerifier, clientId: body.clientId, redirectUri: body.redirectUri, env });
-    return json({
+    return {
       success: true,
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       expiresIn: result.expiresIn,
       user: result.user,
       tenantId: result.tenantId
-    });
+    };
   }
 
   // Telemetry logs and bug reports routes

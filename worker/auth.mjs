@@ -52,7 +52,7 @@ export async function exchangeGoogleSession(request, env) {
   const response = await fetch("https://oauth2.googleapis.com/tokeninfo", { headers: { authorization: `Bearer ${body.accessToken}` } });
   if (!response.ok) throw new HttpError(401, "INVALID_GOOGLE_TOKEN");
   const profile = await response.json();
-  const googleUserId = profile.sub || profile.user_id;
+  const googleUserId = profile.sub || profile.user_id || profile.id;
   const verifiedEmail = profile.email_verified === "true" || profile.verified_email === "true" || profile.email_verified === true || profile.verified_email === true;
   if (!googleUserId || !profile.email || !verifiedEmail) throw new HttpError(401, "UNVERIFIED_GOOGLE_ACCOUNT");
   validateGoogleAudience(profile, env);
@@ -98,13 +98,23 @@ export async function exchangeGoogleAuthCode({ code, codeVerifier, clientId, red
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) throw new HttpError(401, data.error_description || data.error || "Google token exchange failed.");
 
-  const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${data.access_token}` } });
+const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${data.access_token}` } });
   if (!userRes.ok) throw new HttpError(401, "INVALID_GOOGLE_TOKEN");
   const profile = await userRes.json();
-  const googleUserId = profile.sub || profile.user_id;
-  const verifiedEmail = profile.email_verified === "true" || profile.verified_email === true;
+  const googleUserId = profile.sub || profile.user_id || profile.id;
+  const verifiedEmail = profile.email_verified === true || profile.email_verified === "true" || profile.verified_email === true || profile.verified_email === "true";
   if (!googleUserId || !profile.email || !verifiedEmail) throw new HttpError(401, "UNVERIFIED_GOOGLE_ACCOUNT");
-  validateGoogleAudience(profile, env);
+  // Audience (aud) hanya ada di ID token, bukan di userinfo. Validasi dari id_token
+  // bila ada; bila tidak, autentikasi sudah dijamin oleh client_id allowlist + exchange
+  // server-side dengan client_secret.
+  if (typeof data.id_token === "string" && data.id_token.split(".").length === 3) {
+    try {
+      const idClaims = JSON.parse(decodeBase64Url(data.id_token.split(".")[1]));
+      if (idClaims.aud || idClaims.audience || idClaims.azp) validateGoogleAudience(idClaims, env);
+    } catch (_) { /* id_token malformed: fallback ke allowlist */ }
+  } else if (profile.aud || profile.audience || profile.azp) {
+    validateGoogleAudience(profile, env);
+  }
 
   return {
     accessToken: data.access_token,

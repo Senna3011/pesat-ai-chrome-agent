@@ -838,7 +838,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "GOOGLE_CONNECT") {
     (async () => {
       try {
-        const clientId = "472945295505-h223e8oh772mk1d1jbq4im43c71jp2jn.apps.googleusercontent.com";
+        const clientId = "472945295505-hcag5jknhlsfqihs926iga15dvpvsmj1.apps.googleusercontent.com";
 
         const redirectUri = chrome.identity.getRedirectURL("goog");
         const scopes = [
