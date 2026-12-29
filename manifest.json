@@ -44,7 +44,7 @@
         "default": "Ctrl+Shift+Y",
         "mac": "Command+Shift+Y"
       },
-      "description": "Buka Side Panel Pesat AI"
+      "description": "Open Pesat AI Side Panel"
     }
   },
   "action": {

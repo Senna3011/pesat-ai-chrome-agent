@@ -1515,24 +1515,24 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="confirm-header-row">
             <div class="confirm-icon-badge">🛡️</div>
             <div class="confirm-title-wrap">
-              <div class="confirm-title">Izin Akses — Konfirmasi Tindakan</div>
+              <div class="confirm-title">Permission Required — Confirm Action</div>
               <div class="confirm-subtitle">${escapeHtml(c.description || "Agent requires approval to proceed with this action:")}</div>
             </div>
           </div>
 
           <div class="confirm-action-box">
             <div class="confirm-meta-row">
-              <span class="confirm-meta-label">Aksi</span>
-              <span class="confirm-action-badge">${escapeHtml(c.action || "Eksekusi")}</span>
+              <span class="confirm-meta-label">Action</span>
+              <span class="confirm-action-badge">${escapeHtml(c.action || "Execute")}</span>
             </div>
             ${c.target ? `
             <div class="confirm-meta-row">
-              <span class="confirm-meta-label">Deskripsi</span>
+              <span class="confirm-meta-label">Description</span>
               <span class="confirm-meta-val">${escapeHtml(c.target)}</span>
             </div>` : ''}
             ${c.preview ? `
             <div class="confirm-meta-row" style="flex-direction:column;gap:4px;align-items:flex-start;">
-              <span class="confirm-meta-label">Pratinjau Data</span>
+              <span class="confirm-meta-label">Data Preview</span>
               <div class="confirm-preview-box">${escapeHtml(c.preview)}</div>
             </div>` : (!c.target && c.detail ? `
             <div class="confirm-meta-row" style="flex-direction:column;gap:4px;align-items:flex-start;">
@@ -1546,15 +1546,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="confirm-actions">
             <button class="confirm-btn confirm-btn-allow" data-conf="once">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Izinkan Sekali</span>
+              <span>Allow Once</span>
             </button>
             <button class="confirm-btn confirm-btn-allow-all" data-conf="all">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-              <span>Izinkan Semua di Task Ini</span>
+              <span>Allow All for This Task</span>
             </button>
             <button class="confirm-btn confirm-btn-cancel" data-conf="cancel">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-              <span>Batalkan</span>
+              <span>Cancel</span>
             </button>
           </div>
         `;

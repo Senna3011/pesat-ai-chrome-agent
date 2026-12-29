@@ -5,11 +5,11 @@
       const q = (query || "").toLowerCase().trim();
       const tabsResult = [];
       const connectorsResult = [
-        { id: "active-tab", name: "tab-aktif", title: "Tab Aktif Saat Ini", icon: "🌐", type: "Connector", subtitle: "Konteks halaman yang sedang Anda lihat", metadata: { title: "Tab Aktif", icon: "🌐", description: "Halaman web yang sedang dibuka" } },
-        { id: "google-workspace", name: "google-workspace", title: "Google Docs / Sheets", icon: "📊", type: "Connector", subtitle: "Otomasi dokumen & spreadsheet Google", metadata: { title: "Google Workspace", icon: "📊", description: "Otomasi dokumen & spreadsheet" } },
-        { id: "email-client", name: "gmail", title: "Email (Gmail / Webmail)", icon: "✉️", type: "Connector", subtitle: "Bantu draft & kirim email", metadata: { title: "Email", icon: "✉️", description: "Draf & kirim pesan" } },
-        { id: "social-media", name: "sosmed", title: "Sosial Media (Twitter/LinkedIn)", icon: "📱", type: "Connector", subtitle: "Bantu buat & jadwalkan postingan", metadata: { title: "Sosial Media", icon: "📱", description: "Postingan media sosial" } },
-        { id: "code-editor", name: "code-editor", title: "Editor Kode (GitHub / Live Web)", icon: "💻", type: "Connector", subtitle: "Bantu analisa & fix coding di browser", metadata: { title: "Editor Kode", icon: "💻", description: "Analisis & fix coding" } }
+        { id: "active-tab", name: "active-tab", title: "Current Active Tab", icon: "🌐", type: "Connector", subtitle: "Context of the page you are currently viewing", metadata: { title: "Active Tab", icon: "🌐", description: "Currently open web page" } },
+        { id: "google-workspace", name: "google-workspace", title: "Google Docs / Sheets", icon: "📊", type: "Connector", subtitle: "Automate Google Docs & Spreadsheets", metadata: { title: "Google Workspace", icon: "📊", description: "Document & spreadsheet automation" } },
+        { id: "email-client", name: "gmail", title: "Email (Gmail / Webmail)", icon: "✉️", type: "Connector", subtitle: "Draft & send emails", metadata: { title: "Email", icon: "✉️", description: "Draft & send messages" } },
+        { id: "social-media", name: "social-media", title: "Social Media (X / LinkedIn)", icon: "📱", type: "Connector", subtitle: "Create & schedule posts", metadata: { title: "Social Media", icon: "📱", description: "Social media posts" } },
+        { id: "code-editor", name: "code-editor", title: "Code Editor (GitHub / Live Web)", icon: "💻", type: "Connector", subtitle: "Analyze & fix code in the browser", metadata: { title: "Code Editor", icon: "💻", description: "Code analysis & fixes" } }
       ];
 
       try {
@@ -20,7 +20,7 @@
             const activeConn = connectorsResult.find(c => c.id === "active-tab");
             if (activeConn) {
               activeConn.tabId = currentActiveTab.id;
-              activeConn.title = `Tab Aktif: ${currentActiveTab.title || "Halaman Ini"}`;
+              activeConn.title = `Active Tab: ${currentActiveTab.title || "Current Page"}`;
               activeConn.url = currentActiveTab.url;
               activeConn.metadata = {
                 tabId: currentActiveTab.id,
@@ -80,7 +80,7 @@
 
     createContextSource({ id, sourceId, type, title, name, url, content, dataUrl, citationId, chunkId, charStart, charEnd, documentVersion, contentHash, metadata = {} }) {
       const localId = id || `ctx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const resolvedTitle = (typeof title === "string" && title) ? title : ((typeof name === "string" && name) ? name : (metadata?.fileName || metadata?.title || "Konteks"));
+      const resolvedTitle = (typeof title === "string" && title) ? title : ((typeof name === "string" && name) ? name : (metadata?.fileName || metadata?.title || "Context"));
       const resolvedName = (typeof name === "string" && name) ? name : resolvedTitle;
       return {
         id: localId,

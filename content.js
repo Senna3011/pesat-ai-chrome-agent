@@ -5274,15 +5274,15 @@ ${tabText}`;
                 targetRange.deleteContents();
                 targetRange.insertNode(document.createTextNode(res.reply));
               }
-              replaceBtn.textContent = "✓ Terganti";
-              setTimeout(() => { replaceBtn.textContent = "⤴️ Ganti Teks"; }, 2000);
+              replaceBtn.textContent = "✓ Replaced";
+              setTimeout(() => { replaceBtn.textContent = "⤴️ Replace Text"; }, 2000);
             } catch (err) {
               console.warn("[Pesat In-Page] Ganti teks gagal:", err);
             }
           };
         }
       } else {
-        bodyEl.innerHTML = `<div class="pesat-popover-error">⚠️ ${res?.error || "Gagal memproses permintaan."}</div>`;
+        bodyEl.innerHTML = `<div class="pesat-popover-error">⚠️ ${res?.error || "Failed to process request."}</div>`;
       }
     });
   }
@@ -5365,18 +5365,18 @@ ${tabText}`;
         <div class="pesat-copilot-title-row">
           <span class="pesat-copilot-badge">⚡ PESAT AI COPILOT</span>
           <div class="pesat-copilot-controls">
-            <button class="pesat-copilot-minimize" title="Ciutkan / Buka">_</button>
-            <button class="pesat-copilot-close" title="Tutup">✕</button>
+            <button class="pesat-copilot-minimize" title="Minimize / Expand">_</button>
+            <button class="pesat-copilot-close" title="Close">✕</button>
           </div>
         </div>
         <div class="pesat-copilot-query">"${escapeHtmlText(query)}"</div>
       </div>
       <div class="pesat-copilot-body">
-        <div class="pesat-copilot-status">⏳ Menganalisis pencarian web...</div>
+        <div class="pesat-copilot-status">⏳ Analyzing web search...</div>
       </div>
       <div class="pesat-copilot-footer">
-        <button class="pesat-copilot-btn pesat-copilot-copy">📋 Salin</button>
-        <button class="pesat-copilot-btn pesat-copilot-sidepanel">🚀 Buka di Sidepanel</button>
+        <button class="pesat-copilot-btn pesat-copilot-copy">📋 Copy</button>
+        <button class="pesat-copilot-btn pesat-copilot-sidepanel">🚀 Open in Sidepanel</button>
       </div>
     `;
 
