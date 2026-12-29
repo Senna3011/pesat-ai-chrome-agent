@@ -45,6 +45,10 @@
                 type: "string",
                 description: "The ID of the Google Spreadsheet."
               },
+              range: {
+                type: "string",
+                description: "Target A1 range to write (default 'A1'). Use e.g. 'Sheet1!H1' with replace:false to add a new column without touching existing columns."
+              },
               rows: {
                 type: "array",
                 description: "2D Array of rows to write.",
@@ -80,6 +84,23 @@
               }
             },
             required: ["spreadsheetId"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "gworkspace_read_doc",
+          description: "Read the full plain text content of a Google Document using Google Docs REST API v1 (reliable for Canvas-rendered Docs).",
+          parameters: {
+            type: "object",
+            properties: {
+              documentId: {
+                type: "string",
+                description: "The ID of the Google Document (extracted from URL e.g. /document/d/{documentId}/edit)."
+              }
+            },
+            required: ["documentId"]
           }
         }
       },
@@ -138,8 +159,11 @@
     systemPromptRules: `
 [SKILL: GOOGLE WORKSPACE REST/MCP]
 - Gunakan 'gworkspace_append_sheet_data' atau 'gworkspace_read_sheet' ketika pengguna meminta operasi Google Sheets dan akun Google Workspace sudah terhubung via OAuth token.
+- ATURAN KETAT EDIT SHEETS: Jika pengguna meminta menambahkan informasi (misal: kolom "Sumber Utama" / referensi) ke spreadsheet yang sudah berisi data, WAJIB panggil 'gworkspace_read_sheet' terlebih dahulu untuk memeriksa baris & kolom yang ada. Lalu tambahkan kolom baru di sebelah kanan tabel (pakai 'gworkspace_update_sheet_data' dengan range tepat seperti 'Sheet1!H1' dan replace:false) atau baris baru di bawah tabel ('gworkspace_append_sheet_data'). DILARANG menduplikasi seluruh tabel atau menempel di posisi kursor acak.
+- Gunakan 'gworkspace_read_doc' untuk membaca isi lengkap dokumen Google Docs via REST API ketika pengguna meminta meringkas, menganalisis, atau mengecek dokumen aktif.
 - Gunakan 'gworkspace_write_doc' untuk menyisipkan teks atau artikel langsung ke dokumen Google Docs via REST API latar belakang.
 - Gunakan 'gworkspace_replace_in_doc' untuk mengganti kata, kalimat, atau paragraf di Google Docs (find & replace andal via REST API) ketika pengguna meminta pengeditan artikel.
+- ATURAN KETAT EDIT DOCS: Jika pengguna meminta mengedit, memperbaiki, atau mengganti 1–2 kalimat/bagian tertentu yang di-block, WAJIB gunakan 'gworkspace_replace_in_doc' dengan findText yang tepat. DILARANG menulis ulang atau mengganti seluruh isi dokumen dengan 'gworkspace_write_doc' kecuali pengguna secara eksplisit meminta membuat ulang keseluruhan dokumen.
 `,
 
     async getAuthToken() {
@@ -172,8 +196,9 @@
           return { success: false, error: "spreadsheetId dan rows tidak boleh kosong." };
         }
 
-        // 1. Bersihkan sel lama jika mode replace
-        if (params.replace !== false) {
+        // 1. Bersihkan sel lama jika mode replace (hanya jika replace !== false dan tidak menargetkan range kolom spesifik)
+        const targetRange = String(params.range || "A1").trim() || "A1";
+        if (params.replace !== false && /^a1$/i.test(targetRange.replace(/^[^!]+!/, ""))) {
           try {
             await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/A1:Z100:clear`, {
               method: "POST",
@@ -182,8 +207,8 @@
           } catch (_) {}
         }
 
-        // 2. Tulis tabel baru mulai dari A1 dengan PUT
-        const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/A1?valueInputOption=USER_ENTERED`;
+        // 2. Tulis data ke targetRange dengan PUT
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(targetRange)}?valueInputOption=USER_ENTERED`;
         const res = await fetch(url, {
           method: "PUT",
           headers: {
@@ -264,6 +289,42 @@
           success: true,
           values: data.values || [],
           message: `Berhasil membaca ${(data.values || []).length} baris dari Google Spreadsheet.`
+        };
+      }
+
+      if (toolName === "gworkspace_read_doc") {
+        const documentId = String(params.documentId || "").trim();
+        if (!documentId) return { success: false, error: "documentId tidak boleh kosong." };
+        const res = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}`, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          return { success: false, error: `Google Docs API Error (${res.status}): ${errText}` };
+        }
+        const doc = await res.json();
+        const parts = [];
+        const extractElements = (content = []) => {
+          for (const el of content) {
+            if (el.paragraph && Array.isArray(el.paragraph.elements)) {
+              const line = el.paragraph.elements.map((pe) => pe.textRun?.content || "").join("");
+              if (line) parts.push(line);
+            } else if (el.table && Array.isArray(el.table.tableRows)) {
+              for (const row of el.table.tableRows) {
+                for (const cell of row.tableCells || []) {
+                  extractElements(cell.content || []);
+                }
+              }
+            }
+          }
+        };
+        extractElements(doc?.body?.content || []);
+        return {
+          success: true,
+          title: doc?.title || "",
+          documentId,
+          text: parts.join("").trim()
         };
       }
 

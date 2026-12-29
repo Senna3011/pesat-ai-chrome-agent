@@ -1608,6 +1608,10 @@ ${tabText}`;
 
   function getReadableContent(showVisual = true) {
     try {
+      // Abaikan halaman/iframe internal rotasi cookie Google (bukan isi dokumen)
+      if (/RotateCookiesPage/i.test(window.location.href)) {
+        return "";
+      }
       if (showVisual) {
         // Keep content extraction silent without laser beam or HUD spam
       }
@@ -4915,6 +4919,12 @@ ${tabText}`;
         document.removeEventListener("mousedown", handleDocumentMouseDown);
         if (pesatSelectionPopover) pesatSelectionPopover.style.display = "none";
         if (pesatSelectionToolbar) pesatSelectionToolbar.style.display = "none";
+        try {
+          const root = pesatHostElement?.shadowRoot;
+          const copilotCard = root?.querySelector("#pesat-search-copilot");
+          if (copilotCard) copilotCard.remove();
+          lastCopilotQuery = "";
+        } catch (_) {}
       }
     }
   });
@@ -5280,6 +5290,25 @@ ${tabText}`;
   let lastCopilotQuery = "";
   async function checkSearchEngineCopilot() {
     try {
+      // Patuhi toggle enableInPageToolbar (default false): jangan tampilkan popup pencarian jika OFF
+      const pref = await new Promise((resolve) => {
+        try {
+          chrome.storage.local.get(["enableInPageToolbar"], resolve);
+        } catch (_) {
+          resolve({});
+        }
+      });
+      const enabled = pref?.enableInPageToolbar === true;
+      enableInPageToolbar = enabled;
+      if (!enabled) {
+        const existing = pesatHostElement?.shadowRoot?.querySelector("#pesat-search-copilot");
+        if (existing) {
+          try { existing.remove(); } catch (_) {}
+        }
+        lastCopilotQuery = "";
+        return;
+      }
+
       // Cek status dismiss via chrome.storage.session (bukan sessionStorage halaman)
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.session) {
         try {
@@ -5325,6 +5354,7 @@ ${tabText}`;
   }
 
   function injectSearchCopilotCard(query) {
+    if (!enableInPageToolbar) return;
     const root = getOrCreatePesatShadowRoot();
     if (root.querySelector("#pesat-search-copilot")) return;
 
