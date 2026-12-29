@@ -190,7 +190,8 @@
 
       if (toolName === "gworkspace_update_sheet_data" || (toolName === "gworkspace_append_sheet_data" && params.replace)) {
         const spreadsheetId = params.spreadsheetId;
-        const rows = Array.isArray(params.rows) ? params.rows : [];
+        const cleanCell = (val) => typeof val === "string" ? val.replace(/\*\*(.*?)\*\*/g, "$1").replace(/__(.*?)__/g, "$1").replace(/`([^`]*)`/g, "$1").trim() : val;
+        const rows = (Array.isArray(params.rows) ? params.rows : []).map((row) => Array.isArray(row) ? row.map(cleanCell) : row);
 
         if (!spreadsheetId || rows.length === 0) {
           return { success: false, error: "spreadsheetId dan rows tidak boleh kosong." };
@@ -236,7 +237,8 @@
       if (toolName === "gworkspace_append_sheet_data") {
         const spreadsheetId = params.spreadsheetId;
         const range = params.range || "A1";
-        const rows = Array.isArray(params.rows) ? params.rows : [];
+        const cleanCell = (val) => typeof val === "string" ? val.replace(/\*\*(.*?)\*\*/g, "$1").replace(/__(.*?)__/g, "$1").replace(/`([^`]*)`/g, "$1").trim() : val;
+        const rows = (Array.isArray(params.rows) ? params.rows : []).map((row) => Array.isArray(row) ? row.map(cleanCell) : row);
 
         if (!spreadsheetId || rows.length === 0) {
           return { success: false, error: "spreadsheetId dan rows tidak boleh kosong." };

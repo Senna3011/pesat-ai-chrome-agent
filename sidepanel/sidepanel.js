@@ -149,7 +149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ═══════════════════════════════════════════════════
   const CFG = globalThis.PESAT_CONFIG || {
     DEFAULT_API_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-    DEFAULT_MODEL: "pesat-flash",
+    DEFAULT_MODEL: "gemini-2.5-flash",
     DEFAULT_API_FORMAT: "openai-chat",
     MAX_STEPS: 30,
     MAX_RETRIES_PER_SUBTASK: 3,
@@ -1660,7 +1660,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <button class="doc-action-btn" data-artifact-act="copy" title="Copy the entire article content"><svg class="btn-ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path fill="#A1C2FA" d="M14 2v4a2 2 0 0 0 2 2h4z"/><path fill="#fff" d="M8 11.5h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z"/></svg>Copy Text</button>
                 <button class="doc-action-btn btn-doc-download" data-artifact-act="download_doc" title="Download the official Microsoft Word .docx file"><svg class="btn-ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#2B579A" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path fill="#41A5EE" d="M14 2v4a2 2 0 0 0 2 2h4z"/><path fill="#fff" d="M8 11.5h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z"/></svg>Download Word (.docx)</button>
                 <button class="doc-action-btn btn-doc-paste" data-artifact-act="paste" title="Open a new Google Docs in a separate tab and paste neatly"><svg class="btn-ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path fill="#A1C2FA" d="M14 2v4a2 2 0 0 0 2 2h4z"/><path fill="#fff" d="M8 11.5h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z"/></svg>Insert to Docs (New Tab)</button>
-                <button class="doc-action-btn btn-doc-paste-current" data-artifact-act="paste_current" title="Insert directly at the cursor position of the current active document"><svg class="btn-ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path fill="#A1C2FA" d="M14 2v4a2 2 0 0 0 2 2h4z"/><path fill="#fff" d="M8 11.5h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z"/></svg>At This Cursor</button>
+                <button class="doc-action-btn btn-doc-paste-current" data-artifact-act="paste_current" title="Insert directly at the cursor position of the current active document"><svg class="btn-ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path fill="#A1C2FA" d="M14 2v4a2 2 0 0 0 2 2h4z"/><path fill="#fff" d="M8 11.5h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5v1.6H8z"/></svg>Insert at Cursor</button>
               </div>
             </div>
             <div class="doc-card-preview-sheet markdown-body">
@@ -2894,7 +2894,7 @@ function mergeAvailableModelIds(ids) {
 
     if (btnSubmitBugReport) {
       btnSubmitBugReport.disabled = true;
-      btnSubmitBugReport.innerHTML = `<span>⏳ Mengirim...</span>`;
+      btnSubmitBugReport.innerHTML = `<span>⏳ Sending...</span>`;
     }
 
     let domSnap = null;
@@ -2919,7 +2919,7 @@ function mergeAvailableModelIds(ids) {
     }, (response) => {
       if (btnSubmitBugReport) {
         btnSubmitBugReport.disabled = false;
-        btnSubmitBugReport.innerHTML = `<span>🚀 Kirim Laporan</span>`;
+        btnSubmitBugReport.innerHTML = `<span>🚀 Send Report</span>`;
       }
 
       if (response && response.success) {

@@ -484,7 +484,7 @@ Gunakan hanya tool yang tersedia. Maksimal 10 langkah. Langkah act wajib memilik
       }
 
       const explicitMaxTokens = Number(config.maxTokens || config.max_tokens) || 0;
-      const maxTokens = explicitMaxTokens || (isAgenticAct ? 4096 : 1024);
+      const maxTokens = explicitMaxTokens || 4096;
       // Fase ringan (chat/lookup/ringkasan) pakai timeout lebih pendek agar gagal-cepat;
       // fase agentik (act/plan/validate) tetap 35s.
       const phaseTimeout = (phase === "chat" || phase === "lookup" || isSummarize) ? 20000 : 35000;
