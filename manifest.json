@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pesat AI Browser Agent",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Automate web tasks with AI: search pages, click, type, extract data, and fill forms across tabs. Bring your own AI key (OpenAI, Gemini, Claude, or DeepSeek).",
   "permissions": [
     "sidePanel",
