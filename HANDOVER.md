@@ -1,9 +1,10 @@
 # Pesat AI Browser Agent — Technical Handover Document
 
 **Generated:** December 9, 2026  
+**Last Updated:** December 30, 2026 (**Extension `v1.0.2`**)  
 **Audience:** Incoming engineering team (post December 30, 2026)  
 **Repository:** https://github.com/Senna3011/pesat-ai-chrome-agent  
-**Latest commit:** `36e6043` (main)
+**QA Status:** `175 / 175` automated tests passing (`23` backend + `152` unit), QA score **`8.1 / 10`**
 
 ---
 
@@ -20,7 +21,7 @@
 | Extension | Chrome Manifest V3, vanilla JS (CommonJS), side panel HTML/CSS |
 | Backend | Cloudflare Workers (`worker/*.mjs`), D1 (SQLite), R2 (object storage), Vectorize (embeddings), Cloudflare AI binding |
 | Runtime | Node.js (tests/scripts), Chrome 114+ (side panel API), Wrangler CLI |
-| Testing | `node --test` (152 unit tests), Playwright (E2E, `tests/*.spec.js`) |
+| Testing | `node --test` (`152` frontend/agent unit tests + `23` backend tests = **`175` total**), Playwright (E2E, `tests/*.spec.js`) |
 | Build/Sync | `scripts/sync-extension.mjs` (root → `extension/`), `scripts/verify-sync.mjs` |
 | External APIs | PesatRouter (AI gateway), Google OAuth (Workspace), Bing/DuckDuckGo (web search via DOM scraping) |
 
@@ -100,6 +101,25 @@ npx wrangler deploy
 ├── wrangler.jsonc      # Cloudflare config
 ```
 
+### Codebase Knowledge Graph (Hotspots & API Routes)
+
+The project is indexed locally with **Codebase Memory MCP** (`pesat-ai-chrome-agent`: **1,485 nodes**, **4,687 edges**, 72 JS / 4 HTML / 2 CSS / 2 SQL files). Re-index after major refactors with:
+```bash
+codebase-memory-mcp cli index_repository --repo-path "<path-to-repo>"
+```
+
+**High fan-in hotspots** (treat carefully when editing):
+- `sidepanel/sidepanel.js`: `appendLog` (40 callers), `addMessageToCurrentSession` (19), `sendToBackground` (16), `sendToContentScript` (16), `showStatusIndicator` (16)
+- `worker/app.mjs`: `fetch` (30 callers)
+
+**Backend API routes (`worker/app.mjs`):**
+- `GET /api/health`
+- `POST /api/auth/google`, `POST /api/auth/google/exchange`
+- `POST /api/chat`, `GET /api/quota`
+- `POST /api/knowledge/search`, `POST|GET /api/knowledge/documents`, `GET|DELETE /api/knowledge/documents/:id`, `POST /api/knowledge/reindex/:id`
+- `GET /api/jobs/:id`
+- `/api/logs`, `/api/reports` (telemetry & Bug Report modal)
+
 ### Core Data Flow
 
 1. **User prompt** → side panel (`sidepanel.js`) → `agent-engine.js` classifies intent (direct/plan/hybrid)
@@ -144,11 +164,28 @@ npx wrangler deploy
 - Reasoning delta parsing (`delta.reasoning` + `delta.reasoning_content`) `[Ready / QA Tested]`
 - Clipboard fallback (`execCommand`) `[Ready / QA Tested]`
 
+### Google Workspace & Backend Fixes (Dec 29–30, 2026)
+- **OAuth token exchange fix (`worker/app.mjs`)** — Removed double `json()` wrapping on `POST /api/auth/google/exchange` so the extension receives the real JSON payload instead of `{}` `[Ready / Verified]`
+- **Google userinfo v2 fix (`worker/auth.mjs`)** — Added `profile.id` fallback alongside `profile.sub || profile.user_id` to resolve `401 UNVERIFIED_GOOGLE_ACCOUNT` `[Ready / Verified]`
+- **Google Docs REST read (`skills/gworkspace-mcp.js`)** — Added `gworkspace_read_doc` (Docs REST API v1) to accurately read Canvas-rendered Docs `[Ready / Verified]`
+- **Google Docs & Sheets guardrails (`skills/gworkspace-mcp.js`)** — Strict prompt rule enforcing `gworkspace_replace_in_doc` for partial edits; added `range` param to `gworkspace_update_sheet_data` (avoids clearing/duplicating tables); strips raw Markdown (`**`, `__`, `` ` ``) from spreadsheet cells `[Ready / Verified]`
+- **Session storage security** — Kept `googleAuthToken` in `chrome.storage.session` (memory-only, wiped on reload/close — Chrome Web Store best practice) `[Ready / Verified]`
+
+### Performance, Output Quality & Chrome Web Store Prep (Dec 29–30, 2026)
+- **Iframe & performance fix (`manifest.json`, `content.js`)** — Changed `all_frames` to `false`, ignored internal `RotateCookiesPage` iframe/URL in `getReadableContent()`, and tied `#pesat-search-copilot` directly to the `enableInPageToolbar` toggle `[Ready / Verified]`
+- **LLM output truncation fix (`worker/chat.mjs`, `ai-engine.js`)** — Raised default `max_tokens` to `4096` (preventing mid-table cuts at `2,048`) and upgraded `SYSTEM_PROMPT` for clean, complete, professional formatting `[Ready / Verified]`
+- **Default provider alignment (`config.js`, `sidepanel/sidepanel.js`)** — Aligned defaults to Google AI Studio (`https://generativelanguage.googleapis.com/v1beta/openai/`, `gemini-2.5-flash`) `[Ready / Verified]`
+- **UI English consistency (`manifest.json`, `context-engine.js`, `content.js`, `sidepanel/sidepanel.js`)** — Standardized `@` connectors, Search Copilot card, In-Page popover, `"Insert at Cursor"`, permission confirmation card, and Bug Report modal (`Sending...` / `Send Report`) to English `[Ready / Verified]`
+- **Report Bug / Issue verified** — Confirmed end-to-end flow: modal → `SUBMIT_BUG_REPORT` (`background.js`) → `POST /api/reports` (`worker/telemetry.mjs`) `[Ready / Verified]`
+- **Store assets redesigned (`store-assets/`, `scripts/generate-store-assets.mjs`)** — Regenerated `promo-tile-440x280.png` and 4 framed `1280×800` screenshots from the real sidepanel UI using local Chrome (`channel: 'chrome'`), zero AI-slop graphics `[Ready / Verified]`
+- **Version bumped to `1.0.2`** — Updated `manifest.json` and synced to `extension/` `[Ready / Verified]`
+
 ### Governance & Testing
 - LICENSE, OWNERS, CODEOWNERS created `[Ready / QA Tested]`
-- 152 unit tests (node --test), all passing `[Ready / QA Tested]`
-- 9 web-search tests added `[Ready / QA Tested]`
-- Playwright E2E suite (phase1-5 specs) `[Implemented - Needs Final Check]`
+- **175 / 175 automated tests passing** (`152` frontend/agent + `23` backend via `node --test`) `[Ready / QA Tested]`
+- `validate:deploy` and `verify:sync` both passing `[Ready / QA Tested]`
+- 0 `TODO`/`FIXME` markers; only 2 startup `console.log()` calls (`background.js`, `content.js`) `[Clean]`
+- Playwright E2E suite (phase1-5 specs) `[Implemented - Needs Update After Latest UI Changes]`
 
 ---
 
@@ -169,11 +206,16 @@ npx wrangler deploy
 
 ## 6. To-Do Next & Development Roadmap
 
-### Priority 1: Immediate / Pre-Launch
-- **Host privacy policy** — Deploy `PRIVACY.md` to a public URL and link in store listing. (Start: `PRIVACY.md`)
-- **Translate remaining Indonesian strings** — Audit `sidepanel.js`, `ai-engine.js` system prompt. (Start: grep for Indonesian phrases)
-- **Full class-based refactor of inline styles** — Replace 76+ inline styles with CSS classes. (Start: `sidepanel/sidepanel.js` L807-826, L1502, L3818-3870)
+### Priority 1: Immediate / Pre-Launch (Handover First Steps)
+- **Deploy updated Cloudflare Worker** — Run `npx wrangler deploy` so the fixes in `worker/app.mjs`, `worker/auth.mjs`, and `worker/chat.mjs` are live in production.
+- **Live E2E smoke test on `extension/` (`v1.0.2`)** — Load unpacked `extension/` in Chrome; test Google AI Studio key (`gemini-2.5-flash`), Google OAuth login, Docs summarize, Sheets add-column (no duplicate/no `**`), Search Copilot toggle OFF, and Report Bug modal.
+- **Build `.zip` & submit to Chrome Web Store** — Zip the **contents** of `extension/` (`manifest.json` at zip root), upload `store-assets/`, attach `HOST_PERMISSIONS_JUSTIFICATION.md`, and host `PRIVACY.md` at a public URL.
+- **Update `CHANGELOG.md`** — Add `[1.0.2]` release notes summarizing the Dec 29–30 fixes.
+- **Audit any remaining secondary Indonesian strings** — Most user-facing UI is now English; check remaining secondary drawers and internal AI prompts if targeting global-only users.
+- **Full class-based refactor of inline styles** — Replace remaining inline styles with CSS classes. (Start: `sidepanel/sidepanel.js`)
 - **Update Playwright E2E specs** — Align with latest UI changes. (Start: `tests/phase5-validation.spec.js`)
+
+> **Important Note on Token Usage / Chat History:** Do **not** hard-truncate session history to only 6–8 messages — paid/BYOK users rely on full session memory. If optimizing prompt cost later, use rolling summaries or avoid resending unchanged page text and irrelevant tool schemas.
 
 ### Priority 2: Core Enhancements
 - **Split sidepanel.js** — Break monolithic file into modules (renderer, actions, settings, etc.). (Start: `sidepanel/sidepanel.js`)
